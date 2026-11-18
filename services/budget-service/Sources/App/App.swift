@@ -8,6 +8,7 @@ import PostgresNIO
 struct App {
     static func main() async {
         do {
+            try bootstrapLogging(service: serviceName)
             try await run(command: CommandLine.arguments.dropFirst().first)
         } catch {
             makeLogger().critical("\(error)")
@@ -16,17 +17,18 @@ struct App {
     }
 
     private static func run(command: String?) async throws {
-        let configuration = try AppConfiguration.fromEnvironment()
+        let environment = ProcessInfo.processInfo.environment
         switch command {
         case nil, "serve":
-            let app = try await buildApplication(configuration: configuration)
+            let app = try await buildApplication(configuration: try AppConfiguration.fromEnvironment(environment))
             try await app.runService()
+        // Migrations need the database only, so the one-shot containers do not get the JWT secret.
         case "migrate":
-            try await withPostgresClient(configuration.database) { client, logger in
+            try await withPostgresClient(try .fromEnvironment(environment)) { client, logger in
                 try await BudgetMigrations.apply(client: client, logger: logger)
             }
         case "rollback":
-            try await withPostgresClient(configuration.database) { client, logger in
+            try await withPostgresClient(try .fromEnvironment(environment)) { client, logger in
                 try await BudgetMigrations.revertLatest(client: client, logger: logger)
             }
         case let command?:

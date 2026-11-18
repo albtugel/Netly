@@ -8,16 +8,6 @@ import VaporTesting
 
 /// Checks that stop before the database: they run without one.
 @Suite struct AccessControlTests {
-    @Test func healthReturnsOk() async throws {
-        try await TestSupport.withApp { app in
-            try await app.testing().test(.GET, "health") { response in
-                #expect(response.status == .ok)
-                let body = try response.content.decode(HealthResponse.self)
-                #expect(body.service == "netly-profile")
-            }
-        }
-    }
-
     @Test func missingTokenIsUnauthorized() async throws {
         try await TestSupport.withApp { app in
             try await app.testing().test(.GET, "api/v1/users/me") { response in
@@ -143,15 +133,37 @@ import VaporTesting
         }
     }
 
+    private static let databaseSettings = ["DB_HOST": "h", "DB_NAME": "n", "DB_USER": "u", "DB_PASSWORD": "p"]
+
     @Test func rejectsShortJWTSecret() {
         #expect(throws: AppConfiguration.InvalidConfiguration.self) {
-            try AppConfiguration.fromEnvironment(["DB_HOST": "h", "DB_NAME": "n", "DB_USER": "u", "DB_PASSWORD": "p", "JWT_SECRET": "short"])
+            _ = try AppConfiguration.fromEnvironment(Self.databaseSettings.merging(["JWT_SECRET": "short"]) { $1 })
         }
+    }
+
+    @Test(arguments: [nil, ""])
+    func rejectsMissingJWTSecretAndNamesIt(secret: String?) {
+        var environment = Self.databaseSettings
+        environment["JWT_SECRET"] = secret
+        do {
+            _ = try AppConfiguration.fromEnvironment(environment)
+            Issue.record("a missing JWT_SECRET must be rejected")
+        } catch let error as AppConfiguration.InvalidConfiguration {
+            #expect(error.description.contains("JWT_SECRET"))
+        } catch {
+            Issue.record("unexpected error \(error)")
+        }
+    }
+
+    @Test func defaultsToPort8081() throws {
+        let configuration = try AppConfiguration.fromEnvironment(Self.databaseSettings.merging(["JWT_SECRET": TestSupport.secret]) { $1 })
+        #expect(configuration.port == 8081)
+        #expect(configuration.jwtSecret == TestSupport.secret)
     }
 
     @Test func requiresDatabaseSettings() {
         #expect(throws: AppConfiguration.InvalidConfiguration.self) {
-            try AppConfiguration.fromEnvironment([:])
+            _ = try AppConfiguration.fromEnvironment([:])
         }
     }
 }

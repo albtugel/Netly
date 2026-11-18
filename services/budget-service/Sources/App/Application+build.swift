@@ -6,23 +6,13 @@ import PostgresNIO
 
 let serviceName = "netly-budget"
 
-struct HealthResponse: ResponseCodable {
-    let status: String
-    let service: String
-}
-
+/// A logger whose level comes from the handler installed by `bootstrapLogging`.
 func makeLogger() -> Logger {
-    var logger = Logger(label: serviceName)
-    logger.logLevel = .info
-    return logger
+    Logger(label: serviceName)
 }
 
 func buildApplication(configuration: AppConfiguration) async throws -> some ApplicationProtocol {
     let logger = makeLogger()
-    if configuration.jwtSecret == AppConfiguration.developmentJWTSecret {
-        logger.warning("JWT_SECRET is the public development secret; set a private one outside local development")
-    }
-
     let keys = await JWTKeyCollection.hmac(secret: configuration.jwtSecret)
 
     let postgres = PostgresClient(configuration: configuration.database, backgroundLogger: logger)
@@ -32,6 +22,9 @@ func buildApplication(configuration: AppConfiguration) async throws -> some Appl
             keys: keys,
             repositories: .postgres(client: postgres, logger: logger),
             summaryCacheTTL: configuration.summaryCacheTTL,
+            databaseProbe: {
+                for try await _ in try await postgres.query("SELECT 1", logger: logger) {}
+            },
             logger: logger
         ),
         configuration: .init(
@@ -54,18 +47,29 @@ func buildRouter(
     clock: @escaping @Sendable () -> Date = { Date() },
     summaryCacheTTL: TimeInterval = SummaryCache.defaultTTL,
     summaryComputeTimeout: Duration = SummaryController.defaultComputeTimeout,
+    databaseProbe: @escaping DatabaseProbe = {},
+    healthTimeout: Duration = HealthResponse.defaultDatabaseTimeout,
+    metrics: MetricsRegistry = MetricsRegistry(),
     logger: Logger = makeLogger()
 ) -> Router<BudgetRequestContext> {
     let router = Router(context: BudgetRequestContext.self)
+    router.add(middleware: RequestObservabilityMiddleware(metrics: metrics))
     router.add(middleware: APIErrorMiddleware())
 
-    router.get("health") { _, _ in
-        HealthResponse(status: "ok", service: serviceName)
+    router.get("health") { _, context in
+        await HealthResponse.check(service: serviceName, probe: databaseProbe, timeout: healthTimeout, logger: context.logger)
+    }
+    router.get("metrics") { _, _ in
+        Response(
+            status: .ok,
+            headers: [.contentType: MetricsRegistry.contentType],
+            body: ResponseBody(byteBuffer: ByteBuffer(string: metrics.render()))
+        )
     }
 
     let api = router.group("api/v1")
         .add(middleware: JWTAuthenticator(keys: keys))
-    let summaryCache = SummaryCache(ttl: summaryCacheTTL, clock: clock, logger: logger)
+    let summaryCache = SummaryCache(ttl: summaryCacheTTL, clock: clock, metrics: metrics, logger: logger)
     ResourceController(repository: repositories.subscriptions, clock: clock, summaryCache: summaryCache).addRoutes(to: api)
     ResourceController(repository: repositories.debts, clock: clock, summaryCache: summaryCache).addRoutes(to: api)
     ResourceController(repository: repositories.goals, clock: clock, summaryCache: summaryCache).addRoutes(to: api)

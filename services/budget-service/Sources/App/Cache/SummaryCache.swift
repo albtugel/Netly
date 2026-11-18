@@ -16,6 +16,7 @@ actor SummaryCache {
     private let ttl: TimeInterval
     private let capacity: Int
     private let clock: @Sendable () -> Date
+    private let metrics: MetricsRegistry
     private let logger: Logger
     private var entries: [UUID: Entry] = [:]
     /// Counts invalidations; a computation that overlapped one must not store its (possibly stale) result.
@@ -27,11 +28,13 @@ actor SummaryCache {
         ttl: TimeInterval = SummaryCache.defaultTTL,
         capacity: Int = SummaryCache.defaultCapacity,
         clock: @escaping @Sendable () -> Date = { Date() },
+        metrics: MetricsRegistry = MetricsRegistry(),
         logger: Logger = makeLogger()
     ) {
         self.ttl = ttl
         self.capacity = capacity
         self.clock = clock
+        self.metrics = metrics
         self.logger = logger
     }
 
@@ -44,13 +47,13 @@ actor SummaryCache {
         let now = clock()
         if let entry = entries[userID] {
             if now < entry.expiresAt {
-                logger.info("summary cache hit", metadata: metadata)
+                record("hit", metadata)
                 return (entry.summary, true)
             }
             entries[userID] = nil
-            logger.info("summary cache expired", metadata: metadata)
+            record("expired", metadata)
         }
-        logger.info("summary cache miss", metadata: metadata)
+        record("miss", metadata)
 
         // ponytail: no request coalescing, so N concurrent misses of one user compute and store N times (N x 3 reads);
         // share one in-flight Task per user if bursts of identical requests become common.
@@ -65,7 +68,7 @@ actor SummaryCache {
 
         if ttl > 0, invalidationsBefore == invalidations {
             store(summary, for: userID, now: now)
-            logger.info("summary cache store", metadata: metadata.merging(["ttlSeconds": "\(Int(ttl))"]) { $1 })
+            record("store", metadata.merging(["ttlSeconds": "\(Int(ttl))"]) { $1 })
         }
         return (summary, false)
     }
@@ -74,7 +77,13 @@ actor SummaryCache {
     func invalidate(userID: UUID, reason: String) {
         invalidations += 1
         entries[userID] = nil
-        logger.info("summary cache invalidated", metadata: ["userId": "\(userID.uuidString.lowercased())", "reason": "\(reason)"])
+        record("invalidated", ["userId": "\(userID.uuidString.lowercased())", "reason": "\(reason)"])
+    }
+
+    /// Logs `summary cache <event>` and counts it in `summary_cache_events_total`.
+    private func record(_ event: String, _ metadata: Logger.Metadata) {
+        logger.info("summary cache \(event)", metadata: metadata)
+        metrics.increment("summary_cache_events_total", help: "Summary cache events: hit, miss, store, expired, invalidated.", labels: ["event": event])
     }
 
     private func store(_ summary: CommitmentsSummary, for userID: UUID, now: Date) {

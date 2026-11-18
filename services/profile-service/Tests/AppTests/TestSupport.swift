@@ -22,18 +22,35 @@ enum TestSupport {
 
     static var hasDatabase: Bool { databaseEnvironment != nil }
 
-    static func configuration() throws -> AppConfiguration {
+    static func configuration(overriding overrides: [String: String] = [:]) throws -> AppConfiguration {
         var environment = databaseEnvironment ?? ["DB_HOST": "localhost", "DB_NAME": "unused", "DB_USER": "unused", "DB_PASSWORD": "unused"]
         environment["JWT_SECRET"] = secret
+        environment.merge(overrides) { $1 }
         return try AppConfiguration.fromEnvironment(environment)
     }
 
     /// A configured application. With `database: true` it is migrated and the `users` table is emptied first;
     /// only the serialized database suite asks for that, so parallel tests never race on the schema.
-    static func withApp(database: Bool = false, _ body: (Application) async throws -> Void) async throws {
+    /// `/health` reports the database as up unless `databaseProbe` says otherwise or the test uses the real database
+    /// (`database: true`, or `realHealthProbe: true` for the real pool whatever it points at).
+    static func withApp(
+        database: Bool = false,
+        realHealthProbe: Bool = false,
+        overriding overrides: [String: String] = [:],
+        databaseProbe: DatabaseProbe? = nil,
+        healthTimeout: Duration = HealthResponse.defaultDatabaseTimeout,
+        _ body: (Application) async throws -> Void
+    ) async throws {
         let app = try await Application.make(.testing)
         do {
-            try await configure(app, configuration: configuration())
+            let upProbe: DatabaseProbe = {}
+            let useRealProbe = database || realHealthProbe
+            try await configure(
+                app,
+                configuration: configuration(overriding: overrides),
+                databaseProbe: databaseProbe ?? (useRealProbe ? nil : upProbe),
+                healthTimeout: healthTimeout
+            )
             if database {
                 try await app.autoMigrate()
                 try await (app.db as! any SQLDatabase).raw("TRUNCATE users").run()

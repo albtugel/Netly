@@ -5,16 +5,14 @@ import Vapor
 
 let serviceName = "netly-profile"
 
-struct HealthResponse: Content {
-    let status: String
-    let service: String
-}
-
-func configure(_ app: Application, configuration: AppConfiguration) async throws {
-    if configuration.jwtSecret == AppConfiguration.developmentJWTSecret {
-        app.logger.warning("JWT_SECRET is the public development secret; set a private one outside local development")
-    }
-
+/// `databaseProbe` and `healthTimeout` exist so tests can simulate a database that is down or slow;
+/// by default `/health` runs `SELECT 1` against the real pool.
+func configure(
+    _ app: Application,
+    configuration: AppConfiguration,
+    databaseProbe: DatabaseProbe? = nil,
+    healthTimeout: Duration = HealthResponse.defaultDatabaseTimeout
+) async throws {
     app.http.server.configuration.hostname = "0.0.0.0"
     app.http.server.configuration.port = configuration.port
 
@@ -36,15 +34,26 @@ func configure(_ app: Application, configuration: AppConfiguration) async throws
     ContentConfiguration.global.use(decoder: decoder, for: .json)
 
     // Replaces Vapor's ErrorMiddleware so every error leaves the service in the same envelope as Budget Service.
+    let metrics = MetricsRegistry()
     app.middleware = Middlewares()
+    app.middleware.use(RequestObservabilityMiddleware(metrics: metrics))
     app.middleware.use(APIErrorMiddleware())
 
-    try routes(app)
+    try routes(
+        app,
+        metrics: metrics,
+        databaseProbe: databaseProbe ?? HealthResponse.databaseProbe(for: app),
+        healthTimeout: healthTimeout
+    )
 }
 
-func routes(_ app: Application) throws {
-    app.get("health") { _ in
-        HealthResponse(status: "ok", service: serviceName)
+func routes(_ app: Application, metrics: MetricsRegistry, databaseProbe: @escaping DatabaseProbe, healthTimeout: Duration) throws {
+    app.get("health") { request async throws -> Response in
+        let result = await HealthResponse.check(service: serviceName, probe: databaseProbe, timeout: healthTimeout, logger: request.logger)
+        return try await result.body.encodeResponse(status: result.isUp ? .ok : .serviceUnavailable, for: request)
+    }
+    app.get("metrics") { _ in
+        Response(status: .ok, headers: ["Content-Type": MetricsRegistry.contentType], body: .init(string: metrics.render()))
     }
 
     let api = app.grouped("api", "v1")
