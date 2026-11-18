@@ -9,6 +9,7 @@ info:
     * `POST /auth/login` returns an HS256 JWT valid for 15 minutes with `sub` (user id), `role`, `iat` and `exp`.
     * Every account registers with the `user` role. A `role` in the request body is ignored; `admin` is granted only by the `App make-admin <email>` command.
     * Every error is `{"error": {"code": …, "message": …, "details": […]}}`, the same as Budget Service.
+    * Every response, errors included, carries an `X-Request-ID` header. Send your own `X-Request-ID` (1 to 64 printable ASCII characters) to find the request in the logs; otherwise one is generated.
 servers:
   - url: http://localhost:8081
     description: docker compose
@@ -21,26 +22,68 @@ tags:
   - name: Admin
     description: Operations for the `admin` role only.
   - name: Health
-    description: Liveness probe.
+    description: Health check with a database probe, and metrics.
 
 paths:
   /health:
     get:
       tags: [Health]
-      summary: Liveness probe
+      summary: Health check including the database
+      description: |
+        Runs `SELECT 1` through the service's database connection and answers within 2 seconds at most.
+        The response changes when the database is unreachable, failing or slower than 2 seconds, so a load balancer
+        or `docker compose` healthcheck can tell a service that is running from one that is able to work.
+        The reason for a failure is written to the log, never to the response. Public: no token needed.
       operationId: getHealth
       security: []
       responses:
         "200":
-          description: The service is up
+          description: The service runs and the database answered
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
             application/json:
-              schema:
-                type: object
-                required: [status, service]
-                properties:
-                  status: { type: string, const: ok }
-                  service: { type: string, const: netly-profile }
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ok, service: netly-profile, checks: { database: up } }
+        "503":
+          description: The database did not answer in time or failed; the service itself is running
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: degraded, service: netly-profile, checks: { database: down } }
+
+  /metrics:
+    get:
+      tags: [Health]
+      summary: Prometheus metrics
+      description: |
+        Counters and a histogram kept in the process memory, in the Prometheus text exposition format 0.0.4.
+        They restart from zero with the process.
+
+        * `http_requests_total{method,route,status}`: requests handled. `route` is the route template
+          (for example `/api/v1/auth/login`), `unmatched` when no route matched.
+        * `http_request_duration_seconds{method,route}`: histogram (`_bucket{le}`, `_sum`, `_count`) with buckets
+          0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5 and `+Inf`.
+        * `process_start_time_seconds`: when the process started.
+      operationId: getMetrics
+      security: []
+      responses:
+        "200":
+          description: Metrics in the text exposition format
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            text/plain; version=0.0.4; charset=utf-8:
+              schema: { type: string }
+              example: |
+                # HELP http_requests_total HTTP requests handled, by method, route template and status.
+                # TYPE http_requests_total counter
+                http_requests_total{method="GET",route="/health",status="200"} 12
+                # HELP process_start_time_seconds Start time of the process, seconds since the Unix epoch.
+                # TYPE process_start_time_seconds gauge
+                process_start_time_seconds 1794996282.19
 
   /api/v1/auth/register:
     post:
@@ -167,7 +210,26 @@ components:
       bearerFormat: JWT
       description: HS256 token from `POST /api/v1/auth/login`, signed with the shared `JWT_SECRET`.
 
+  headers:
+    RequestID:
+      description: |
+        Id of the request, also written to every log line produced while handling it (`requestId`).
+        The value of the client's `X-Request-ID` request header when it is 1 to 64 printable ASCII characters, otherwise generated.
+        Present on every response, including errors.
+      schema: { type: string, maxLength: 64, example: 6f1d0c2a-8b4e-4a57-9a0e-2d3c5b7e9f10 }
+
   schemas:
+    Health:
+      type: object
+      required: [status, service, checks]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string, const: netly-profile }
+        checks:
+          type: object
+          required: [database]
+          properties:
+            database: { type: string, enum: [up, down] }
     Role:
       type: string
       enum: [user, admin]

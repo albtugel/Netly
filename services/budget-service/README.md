@@ -7,7 +7,7 @@ Framework: Hummingbird 2. Default port: 8082.
 ## Run
 
 ```bash
-cp ../../.env.example ../../.env    # once; adjust if needed
+cp ../../.env.example ../../.env    # once; set DB_PASSWORD and JWT_SECRET (scripts/init-env.sh generates them)
 set -a && . ../../.env && set +a
 swift run
 ```
@@ -15,19 +15,32 @@ swift run
 | Variable | Default   | Purpose            |
 | -------- | --------- | ------------------ |
 | `PORT`   | `8082`    | HTTP port          |
-| `JWT_SECRET` | development secret | HS256 key shared with Profile Service, at least 32 bytes |
+| `JWT_SECRET` | — | HS256 key shared with Profile Service, at least 32 bytes, required; the service refuses to start without it (`migrate` and `rollback` do not need it) |
 | `DB_HOST` | — | PostgreSQL host, required |
 | `DB_PORT` | `5432` | PostgreSQL port |
 | `DB_NAME` | — | Database name, required |
 | `DB_USER` | — | Database user, required |
 | `DB_PASSWORD` | — | Database password, required |
 | `DB_SSLMODE` | — | `require` forces TLS; otherwise the connection is plain, as on the internal compose network |
+| `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `notice`, `warning`, `error` or `critical`; anything else stops start-up with a message |
 | `SUMMARY_CACHE_TTL_SECONDS` | `60` | How long `GET /api/v1/summary` is served from the in-process cache, 0 to 86400 seconds; `0` turns the cache off |
 
-The connection is configured only through these variables; [`.env.example`](../../.env.example) lists them with local defaults. The service refuses to start if a required one is missing, and on start-up logs the server it connected to:
+The connection is configured only through these variables; [`.env.example`](../../.env.example) lists them, and the secrets (`DB_PASSWORD`, `JWT_SECRET`) have no value in the repository. The service refuses to start if a required one is missing, and on start-up logs the server it connected to (never the password or the JWT secret):
 
+```json
+{"time":"2026-11-18T10:04:42.207Z","level":"info","service":"netly-budget","message":"Connected to PostgreSQL 16.15 at postgres:5432, database netly_budget as netly"}
 ```
-info netly-budget: [App] Connected to PostgreSQL 16.x at postgres:5432, database netly_budget as netly
+
+## Health, logs and metrics
+
+- **`GET /health`** runs `SELECT 1` through the database client with a hard 2 second limit: `200 {"status":"ok","service":"netly-budget","checks":{"database":"up"}}`, or `503 {"status":"degraded","service":"netly-budget","checks":{"database":"down"}}` when the database is unreachable, failing or slower than that. The cause goes to the log as a warning, not into the body. Code: [`Observability/Health.swift`](Sources/App/Observability/Health.swift).
+- **Logs** are one JSON object per line on stdout: `time` (UTC, milliseconds), `level`, `service`, `message`, `requestId` when the line belongs to a request, then the other fields as strings. `LOG_LEVEL` sets the threshold. Every request writes one `request completed` line with `method`, `path` (the route template, `unmatched` for an unknown route), `status` and `durationMs`; status 500 and above is logged at `error`. Handler: [`JSONLogHandler.swift`](Sources/App/Observability/JSONLogHandler.swift).
+- **Request id.** A valid client `X-Request-ID` (1 to 64 printable ASCII characters) is kept, otherwise one is generated; it is echoed in the `X-Request-ID` response header, errors included, and appears in every log line of the request, including the summary cache's `hit`, `miss`, `store` and `invalidated` lines.
+- **`GET /metrics`** (Prometheus text format 0.0.4, no token): `http_requests_total{method,route,status}`, the `http_request_duration_seconds` histogram, `process_start_time_seconds` and `summary_cache_events_total{event}`. The values live in the process and restart from zero with it.
+
+```bash
+docker compose logs --no-log-prefix budget | jq -c 'select(.requestId == "demo-req-1")'
+curl -s localhost:8082/metrics | grep '^http_requests_total'
 ```
 
 ## Database schema and migrations
@@ -67,7 +80,7 @@ set -a && . ../../.env && set +a && DB_NAME=netly_budget_test swift test
 - **Invalidation.** Creating, updating or deleting a subscription, debt or goal, and adding a goal contribution, drop the caller's entry before the response is sent, so the next read recomputes. Other users' entries stay.
 - **Failures are not cached.** If a repository read fails, the client gets the usual error body (`500 internal_error`, or `503 service_unavailable` when the reads have not finished 5 seconds after the miss; the abandoned reads are not guaranteed to stop), the next request tries again, and a still-valid cached entry keeps being served while the database is down.
 - **Bounded.** At most 10 000 entries; when full, the oldest one goes.
-- **Logs.** `summary cache miss`, `hit`, `store`, `expired`, `invalidated` (with the `reason`, e.g. `subscriptions updated`) and `summary computation failed`, each with the `userId`.
+- **Logs and metrics.** `summary cache miss`, `hit`, `store`, `expired`, `invalidated` (with the `reason`, e.g. `subscriptions updated`) and `summary computation failed`, each with the `userId` and the `requestId`. Each event except the failure also increments `summary_cache_events_total{event=…}`.
 - **Concurrent misses are not coalesced.** N simultaneous requests of one user compute and store N times (N x 3 reads).
 - **Process-local.** Each instance has its own cache; a second instance would need a shared store (Redis) or a short TTL.
 
@@ -110,7 +123,8 @@ All `/api/v1` routes require `Authorization: Bearer <jwt>` and only see the call
 
 | Method | Path                       | Description                                       |
 | ------ | -------------------------- | ------------------------------------------------- |
-| GET    | `/health`                  | Service health check                              |
+| GET    | `/health`                  | Health check including the database: `200` or `503` |
+| GET    | `/metrics`                 | Prometheus metrics                                |
 | POST   | `/api/v1/{resource}`       | Create; `201` with a `Location` header            |
 | GET    | `/api/v1/{resource}`       | List, `?limit=1..100` (default 50) `&offset=0..`  |
 | GET    | `/api/v1/{resource}/{id}`  | Read one                                          |
@@ -134,5 +148,7 @@ Every resource also has read-only `id`, `createdAt` and `updatedAt`. Money has a
 `GET /health` response:
 
 ```json
-{ "status": "ok", "service": "netly-budget" }
+{ "status": "ok", "service": "netly-budget", "checks": { "database": "up" } }
 ```
+
+With the database down the status is `503` and the body `{ "status": "degraded", "service": "netly-budget", "checks": { "database": "down" } }`.

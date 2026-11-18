@@ -10,6 +10,7 @@ info:
     * Money is a JSON number with at most two decimal places. Dates are `YYYY-MM-DD`; timestamps are ISO 8601 UTC.
     * Every error is `{"error": {"code": …, "message": …, "details": […]}}` with a machine-readable `code`; `details` lists every invalid field of a validation error.
     * `PATCH` merges the given fields into the stored record and re-validates the result. Absent or `null` fields keep their value.
+    * Every response, errors included, carries an `X-Request-ID` header. Send your own `X-Request-ID` (1 to 64 printable ASCII characters) to find the request in the logs; otherwise one is generated.
 servers:
   - url: http://localhost:8082
     description: docker compose
@@ -28,27 +29,68 @@ tags:
   - name: Summary
     description: The user's monthly commitments, computed from the other resources and cached per user.
   - name: Health
-    description: Liveness probe.
+    description: Health check with a database probe, and metrics.
 
 paths:
   /health:
     get:
       tags: [Health]
-      summary: Service health check
-      security: []
+      summary: Health check including the database
+      description: |
+        Runs `SELECT 1` through the service's database connection and answers within 2 seconds at most.
+        The response changes when the database is unreachable, failing or slower than 2 seconds, so a load balancer
+        or `docker compose` healthcheck can tell a service that is running from one that is able to work.
+        The reason for a failure is written to the log, never to the response. Public: no token needed.
       operationId: getHealth
+      security: []
       responses:
         "200":
-          description: Service is up
+          description: The service runs and the database answered
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
             application/json:
-              schema:
-                type: object
-                required: [status, service]
-                properties:
-                  status: { type: string, const: ok }
-                  service: { type: string, const: netly-budget }
-              example: { status: ok, service: netly-budget }
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ok, service: netly-budget, checks: { database: up } }
+        "503":
+          description: The database did not answer in time or failed; the service itself is running
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: degraded, service: netly-budget, checks: { database: down } }
+
+  /metrics:
+    get:
+      tags: [Health]
+      summary: Prometheus metrics
+      description: |
+        Counters and a histogram kept in the process memory, in the Prometheus text exposition format 0.0.4.
+        They restart from zero with the process.
+
+        * `http_requests_total{method,route,status}`: requests handled. `route` is the route template
+          (for example `/api/v1/goals/{id}`), `unmatched` when no route matched.
+        * `http_request_duration_seconds{method,route}`: histogram (`_bucket{le}`, `_sum`, `_count`) with buckets
+          0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5 and `+Inf`.
+        * `process_start_time_seconds`: when the process started.
+      operationId: getMetrics
+      security: []
+      responses:
+        "200":
+          description: Metrics in the text exposition format
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            text/plain; version=0.0.4; charset=utf-8:
+              schema: { type: string }
+              example: |
+                # HELP http_requests_total HTTP requests handled, by method, route template and status.
+                # TYPE http_requests_total counter
+                http_requests_total{method="GET",route="/health",status="200"} 12
+                # HELP process_start_time_seconds Start time of the process, seconds since the Unix epoch.
+                # TYPE process_start_time_seconds gauge
+                process_start_time_seconds 1794996282.19
 
   /api/v1/subscriptions:
     post:
@@ -464,6 +506,12 @@ components:
       description: HS256 token with `sub` (user UUID) and `exp` claims, signed with the shared `JWT_SECRET`.
 
   headers:
+    RequestID:
+      description: |
+        Id of the request, also written to every log line produced while handling it (`requestId`).
+        The value of the client's `X-Request-ID` request header when it is 1 to 64 printable ASCII characters, otherwise generated.
+        Present on every response, including errors.
+      schema: { type: string, maxLength: 64, example: 6f1d0c2a-8b4e-4a57-9a0e-2d3c5b7e9f10 }
     Location:
       description: Path of the created record
       schema: { type: string, example: /api/v1/subscriptions/0b7d4f3e-6c1a-4f55-9d0e-2f1c8a9b7e21 }
@@ -493,6 +541,17 @@ components:
       schema: { $ref: "#/components/schemas/GoalStatus" }
 
   schemas:
+    Health:
+      type: object
+      required: [status, service, checks]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string, const: netly-budget }
+        checks:
+          type: object
+          required: [database]
+          properties:
+            database: { type: string, enum: [up, down] }
     Money:
       type: number
       multipleOf: 0.01

@@ -6,7 +6,7 @@
 
 ## Запуск
 
-Настройки читаются из тех же переменных, что у Budget Service: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `JWT_SECRET` (не короче 32 байт), `PORT`.
+Настройки читаются из тех же переменных, что у Budget Service: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `JWT_SECRET` (обязателен, не короче 32 байт; без него сервис не стартует), `PORT`, `LOG_LEVEL` (`trace`, `debug`, `info` по умолчанию, `notice`, `warning`, `error`, `critical`; другое значение останавливает запуск с сообщением). Значения секретов в репозитории нет: `DB_PASSWORD` и `JWT_SECRET` берутся из `.env` (см. `.env.example`). `App migrate` и `App make-admin` тоже читают `JWT_SECRET`, потому что настройка приложения общая.
 
 ```bash
 docker compose up -d postgres
@@ -21,13 +21,21 @@ swift run App make-admin a@netly.kz  # выдать роль admin сущест�
 
 | Метод | Путь                    | Доступ       | Описание                                          |
 | ----- | ----------------------- | ------------ | ------------------------------------------------- |
-| GET   | `/health`               | все          | Проверка работоспособности                         |
+| GET   | `/health`               | все          | Проверка с базой данных: `200` или `503`           |
+| GET   | `/metrics`              | все          | Метрики Prometheus                                 |
 | POST  | `/api/v1/auth/register` | все          | Регистрация, `201` и аккаунт с ролью `user`        |
 | POST  | `/api/v1/auth/login`    | все          | Вход, `200` и JWT на 15 минут                      |
 | GET   | `/api/v1/users/me`      | user, admin  | Аккаунт владельца токена                           |
 | GET   | `/api/v1/admin/users`   | admin        | Все аккаунты постранично; `user` получает `403`    |
 
 Контракт: [`docs/api/profile-service.openapi.yaml`](../../docs/api/profile-service.openapi.yaml). Ошибки — `{"error": {"code": …, "message": …, "details": […]}}`, как у Budget Service.
+
+## Health, логи и метрики
+
+- **`GET /health`** выполняет `SELECT 1` через пул соединений с жестким лимитом 2 секунды. База отвечает: `200 {"status":"ok","service":"netly-profile","checks":{"database":"up"}}`. База недоступна, возвращает ошибку или отвечает дольше лимита: `503 {"status":"degraded","service":"netly-profile","checks":{"database":"down"}}`. Причина пишется в лог предупреждением, в тело ответа не попадает. Код: [`Observability/Health.swift`](Sources/App/Observability/Health.swift).
+- **Логи** идут в stdout по одному JSON-объекту в строке: `time` (UTC, миллисекунды), `level`, `service`, `message`, `requestId` для строк внутри запроса, остальные поля как строки. На каждый запрос пишется строка `request completed` с `method`, `path` (шаблон маршрута, `unmatched` для неизвестного), `status` и `durationMs`; статус 500 и выше пишется уровнем `error`. Обработчик: [`JSONLogHandler.swift`](Sources/App/Observability/JSONLogHandler.swift).
+- **Id запроса.** Корректный `X-Request-ID` клиента (1–64 печатных ASCII-символа) сохраняется, иначе создается новый; он возвращается в заголовке `X-Request-ID` ответа, в том числе при ошибках, и попадает в каждую строку лога этого запроса.
+- **`GET /metrics`** (формат Prometheus 0.0.4, без токена): `http_requests_total{method,route,status}`, гистограмма `http_request_duration_seconds` и `process_start_time_seconds`. Значения живут в памяти процесса и обнуляются при перезапуске.
 
 ## Пароли и токены
 
@@ -43,4 +51,4 @@ swift run App make-admin a@netly.kz  # выдать роль admin сущест�
 docker run --rm -v "$PWD":/src -w /src swift:6.2-noble swift test
 ```
 
-Проверки доступа, валидации и модульные тесты работают без базы. Регистрация, вход и роли проверяются на PostgreSQL, если заданы `DB_*`, причем только в базе с суффиксом `_test`: тесты очищают таблицу `users` и не должны трогать рабочую `netly_profile`. Все тесты вместе с отчетом о покрытии запускает `scripts/test.sh profile` из корня репозитория.
+Проверки доступа, валидации, health и модульные тесты работают без базы (недоступную базу для `/health` имитирует подставленный пробник, а один тест идет в реальный пул на порт, где никто не слушает). Регистрация, вход и роли проверяются на PostgreSQL, если заданы `DB_*`, причем только в базе с суффиксом `_test`: тесты очищают таблицу `users` и не должны трогать рабочую `netly_profile`. Все тесты вместе с отчетом о покрытии запускает `scripts/test.sh profile` из корня репозитория.
