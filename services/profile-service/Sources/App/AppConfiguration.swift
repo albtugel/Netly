@@ -3,7 +3,6 @@ import Foundation
 import NIOSSL
 
 struct AppConfiguration: Sendable {
-    static let developmentJWTSecret = "netly-dev-jwt-secret-change-me-32bytes"
     /// HS256 needs a key at least as long as its 32-byte digest.
     static let minimumJWTSecretLength = 32
     static let requiredDatabaseVariables = ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"]
@@ -30,7 +29,9 @@ struct AppConfiguration: Sendable {
             databasePort = parsed
         }
 
-        let jwtSecret = environment["JWT_SECRET"] ?? developmentJWTSecret
+        guard let jwtSecret = environment["JWT_SECRET"], !jwtSecret.isEmpty else {
+            throw InvalidConfiguration(description: "JWT_SECRET is required: the HS256 key shared with Budget Service, at least \(minimumJWTSecretLength) bytes")
+        }
         guard jwtSecret.utf8.count >= minimumJWTSecretLength else {
             throw InvalidConfiguration(description: "JWT_SECRET must be at least \(minimumJWTSecretLength) bytes long")
         }

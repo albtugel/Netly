@@ -2,7 +2,6 @@ import Foundation
 import PostgresNIO
 
 struct AppConfiguration: Sendable {
-    static let developmentJWTSecret = "netly-dev-jwt-secret-change-me-32bytes"
     /// HS256 needs a key at least as long as its 32-byte digest.
     static let minimumJWTSecretLength = 32
 
@@ -21,10 +20,13 @@ struct AppConfiguration: Sendable {
         let configuration = AppConfiguration(
             hostname: "0.0.0.0",
             port: environment["PORT"].flatMap(Int.init) ?? 8082,
-            jwtSecret: environment["JWT_SECRET"] ?? developmentJWTSecret,
+            jwtSecret: environment["JWT_SECRET"] ?? "",
             database: try .fromEnvironment(environment),
             summaryCacheTTL: try summaryCacheTTL(environment["SUMMARY_CACHE_TTL_SECONDS"])
         )
+        guard !configuration.jwtSecret.isEmpty else {
+            throw InvalidConfiguration(description: "JWT_SECRET is required: the HS256 key shared with Profile Service, at least \(minimumJWTSecretLength) bytes")
+        }
         guard configuration.jwtSecret.utf8.count >= minimumJWTSecretLength else {
             throw InvalidConfiguration(description: "JWT_SECRET must be at least \(minimumJWTSecretLength) bytes long")
         }
