@@ -31,6 +31,8 @@ USER 10001:10001
 # Documents the port the server listens on; publishing it is up to docker run or compose.
 EXPOSE 8081
 # /health answers 503 when the database is unreachable, so the container then turns unhealthy.
+# Shell form on purpose, so that PORT is expanded when the check runs.
+# hadolint ignore=DL3025
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT:-8081}/health" || exit 1
 
