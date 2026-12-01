@@ -36,9 +36,10 @@ import Testing
             #expect(response.status == .unprocessableContent)
             // The enum fails while decoding, before business rules run, so it is reported on its own.
             let failure = try TestSupport.errorBody(from: response)
-            #expect(failure.details == [
-                FieldError(field: "billingCycle", code: "invalid_value", message: "Must be one of: weekly, monthly, quarterly, yearly")
-            ])
+            #expect(
+                failure.details == [
+                    FieldError(field: "billingCycle", code: "invalid_value", message: "Must be one of: weekly, monthly, quarterly, yearly")
+                ])
         }
 
         let rulesBody = #"{"name": "", "price": 0, "billingCycle": "monthly", "nextChargeDate": "2026-10-15"}"#
@@ -56,7 +57,8 @@ import Testing
         try await TestSupport.apiApplication().test(.router) { client in
             let api = APIClient(client: client, token: token)
             for name in ["A", "B", "C"] {
-                _ = try await api.send(.post, "/api/v1/subscriptions", json: #"{"name": "\#(name)", "price": 5, "billingCycle": "monthly", "nextChargeDate": "2026-10-01"}"#)
+                _ = try await api.send(
+                    .post, "/api/v1/subscriptions", json: #"{"name": "\#(name)", "price": 5, "billingCycle": "monthly", "nextChargeDate": "2026-10-01"}"#)
             }
             _ = try await APIClient(client: client, token: strangerToken).send(.post, "/api/v1/subscriptions", json: netflix)
 

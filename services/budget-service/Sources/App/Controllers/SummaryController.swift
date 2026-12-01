@@ -58,13 +58,16 @@ struct SummaryController: Sendable {
             filters: GoalFields.listFilters.map { AppliedFilter(filter: $0, value: GoalStatus.active.rawValue) }
         )
 
-        let subscriptionsMonthly = subscriptions
+        let subscriptionsMonthly =
+            subscriptions
             .map { MonthlyEquivalent.subscriptionCost(price: $0.fields.price, cycle: $0.fields.billingCycle) }
             .reduce(0, +)
-        let debtsMonthly = debts
+        let debtsMonthly =
+            debts
             .map { MonthlyEquivalent.installment(amount: $0.fields.amount, from: today, until: $0.fields.dueDate) }
             .reduce(0, +)
-        let goalsRequiredMonthly = activeGoals
+        let goalsRequiredMonthly =
+            activeGoals
             .map { $0.fields.requiredMonthlyContribution(today: today) }
             .reduce(0, +)
         return CommitmentsSummary(

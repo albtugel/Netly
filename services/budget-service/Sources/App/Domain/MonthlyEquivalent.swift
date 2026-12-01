@@ -3,12 +3,13 @@ import Foundation
 /// Converts amounts of different periodicity into a monthly figure, rounded to cents.
 enum MonthlyEquivalent {
     static func subscriptionCost(price: Decimal, cycle: BillingCycle) -> Decimal {
-        let monthly: Decimal = switch cycle {
-        case .weekly: price * 52 / 12
-        case .monthly: price
-        case .quarterly: price / 3
-        case .yearly: price / 12
-        }
+        let monthly: Decimal =
+            switch cycle {
+            case .weekly: price * 52 / 12
+            case .monthly: price
+            case .quarterly: price / 3
+            case .yearly: price / 12
+            }
         return monthly.rounded(scale: 2)
     }
 

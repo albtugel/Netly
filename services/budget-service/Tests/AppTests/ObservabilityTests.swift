@@ -248,8 +248,10 @@ final class LineSink: @unchecked Sendable {
         }
     }
 
-    @Test(arguments: [("trace-42.a_b", true), (String(repeating: "a", count: 64), true), (String(repeating: "a", count: 65), false), ("", false),
-                      ("has\ttab", false), ("bell\u{7}", false), ("naïve", false), ("with space", true)])
+    @Test(arguments: [
+        ("trace-42.a_b", true), (String(repeating: "a", count: 64), true), (String(repeating: "a", count: 65), false), ("", false),
+        ("has\ttab", false), ("bell\u{7}", false), ("naïve", false), ("with space", true),
+    ])
     func acceptsOnlyShortPrintableASCIIRequestIDs(raw: String, isAcceptable: Bool) {
         let accepted = RequestObservabilityMiddleware<BudgetRequestContext>.acceptableRequestID(raw)
         #expect((accepted != nil) == isAcceptable)

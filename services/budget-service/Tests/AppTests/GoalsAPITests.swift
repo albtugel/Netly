@@ -89,9 +89,10 @@ import Testing
             #expect(page.total == 1)
 
             let invalid = try await api.send(.get, "/api/v1/goals?status=done")
-            #expect(try TestSupport.errorBody(from: invalid).details == [
-                FieldError(field: "status", code: "invalid_value", message: "Must be one of: active, completed, archived")
-            ])
+            #expect(
+                try TestSupport.errorBody(from: invalid).details == [
+                    FieldError(field: "status", code: "invalid_value", message: "Must be one of: active, completed, archived")
+                ])
         }
     }
 }

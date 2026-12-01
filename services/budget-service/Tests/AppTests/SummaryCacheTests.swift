@@ -52,7 +52,9 @@ private actor CountingRepository<Fields: ResourceFields>: RecordRepository {
 
     func release() {
         isStalling = false
-        stalled.forEach { $0.resume() }
+        for continuation in stalled {
+            continuation.resume()
+        }
         stalled = []
     }
 
@@ -200,10 +202,13 @@ private func getSummary(_ api: APIClient) async throws -> CachedSummary {
         let token = try await TestSupport.token()
         try await TestSupport.apiApplication().test(.router) { client in
             let api = APIClient(client: client, token: token)
-            _ = try await api.send(.post, "/api/v1/subscriptions", json: #"{"name": "Netflix", "price": 119.88, "billingCycle": "yearly", "nextChargeDate": "2026-10-15"}"#)
+            _ = try await api.send(
+                .post, "/api/v1/subscriptions", json: #"{"name": "Netflix", "price": 119.88, "billingCycle": "yearly", "nextChargeDate": "2026-10-15"}"#)
             _ = try await api.send(.post, "/api/v1/debts", json: #"{"creditor": "Bank", "amount": 1200, "dueDate": "2026-12-26"}"#)
-            _ = try await api.send(.post, "/api/v1/goals", json: #"{"name": "Laptop", "targetAmount": 1500, "savedAmount": 300, "targetDate": "2027-09-26", "priority": 8}"#)
-            _ = try await api.send(.post, "/api/v1/goals", json: #"{"name": "Old", "targetAmount": 500, "targetDate": "2027-09-26", "priority": 1, "status": "archived"}"#)
+            _ = try await api.send(
+                .post, "/api/v1/goals", json: #"{"name": "Laptop", "targetAmount": 1500, "savedAmount": 300, "targetDate": "2027-09-26", "priority": 8}"#)
+            _ = try await api.send(
+                .post, "/api/v1/goals", json: #"{"name": "Old", "targetAmount": 500, "targetDate": "2027-09-26", "priority": 1, "status": "archived"}"#)
 
             let summary = try await getSummary(api).summary
             #expect(summary.subscriptionsMonthly == Decimal(string: "9.99"))
@@ -220,7 +225,9 @@ private func getSummary(_ api: APIClient) async throws -> CachedSummary {
         try await TestSupport.apiApplication().test(.router) { client in
             let api = APIClient(client: client, token: token)
             for number in 1...(Pagination.maximumLimit + 1) {
-                _ = try await api.send(.post, "/api/v1/subscriptions", json: #"{"name": "Service \#(number)", "price": 1, "billingCycle": "monthly", "nextChargeDate": "2026-10-15"}"#)
+                _ = try await api.send(
+                    .post, "/api/v1/subscriptions",
+                    json: #"{"name": "Service \#(number)", "price": 1, "billingCycle": "monthly", "nextChargeDate": "2026-10-15"}"#)
             }
             let summary = try await getSummary(api).summary
             #expect(summary.counts.subscriptions == Pagination.maximumLimit + 1)
@@ -288,7 +295,9 @@ private func getSummary(_ api: APIClient) async throws -> CachedSummary {
             let api = APIClient(client: client, token: token)
 
             /// Primes the cache, performs the write and expects the next summary to be recomputed with `total`.
-            func write(_ method: HTTPRequest.Method, _ path: String, json: String? = nil, total: Decimal, expecting status: HTTPResponse.Status) async throws -> TestResponse {
+            func write(_ method: HTTPRequest.Method, _ path: String, json: String? = nil, total: Decimal, expecting status: HTTPResponse.Status) async throws
+                -> TestResponse
+            {
                 _ = try await getSummary(api)
                 #expect(try await getSummary(api).header == "HIT")
                 let response = try await api.send(method, path, json: json)
@@ -299,11 +308,18 @@ private func getSummary(_ api: APIClient) async throws -> CachedSummary {
                 return response
             }
 
-            let subscription = try await TestSupport.decode(SubscriptionFields.Response.self, from: write(.post, "/api/v1/subscriptions", json: netflix, total: 10, expecting: .created))
+            let subscription = try await TestSupport.decode(
+                SubscriptionFields.Response.self, from: write(.post, "/api/v1/subscriptions", json: netflix, total: 10, expecting: .created))
             _ = try await write(.patch, "/api/v1/subscriptions/\(subscription.id)", json: #"{"price": 25}"#, total: 25, expecting: .ok)
-            let debt = try await TestSupport.decode(DebtFields.Response.self, from: write(.post, "/api/v1/debts", json: #"{"creditor": "Bank", "amount": 1200, "dueDate": "2026-12-26"}"#, total: 425, expecting: .created))
+            let debt = try await TestSupport.decode(
+                DebtFields.Response.self,
+                from: write(.post, "/api/v1/debts", json: #"{"creditor": "Bank", "amount": 1200, "dueDate": "2026-12-26"}"#, total: 425, expecting: .created))
             _ = try await write(.patch, "/api/v1/debts/\(debt.id)", json: #"{"amount": 600}"#, total: 225, expecting: .ok)
-            let goal = try await TestSupport.decode(GoalFields.Response.self, from: write(.post, "/api/v1/goals", json: #"{"name": "Laptop", "targetAmount": 1200, "targetDate": "2027-09-26", "priority": 8}"#, total: 325, expecting: .created))
+            let goal = try await TestSupport.decode(
+                GoalFields.Response.self,
+                from: write(
+                    .post, "/api/v1/goals", json: #"{"name": "Laptop", "targetAmount": 1200, "targetDate": "2027-09-26", "priority": 8}"#, total: 325,
+                    expecting: .created))
             _ = try await write(.patch, "/api/v1/goals/\(goal.id)", json: #"{"targetAmount": 1800}"#, total: 375, expecting: .ok)
             _ = try await write(.post, "/api/v1/goals/\(goal.id)/contributions", json: #"{"amount": 600}"#, total: 325, expecting: .created)
             _ = try await write(.delete, "/api/v1/goals/\(goal.id)", total: 225, expecting: .noContent)
@@ -319,7 +335,8 @@ private func getSummary(_ api: APIClient) async throws -> CachedSummary {
             let api = APIClient(client: client, token: token)
             _ = try await getSummary(api)
 
-            let invalid = try await api.send(.post, "/api/v1/subscriptions", json: #"{"name": "", "price": 0, "billingCycle": "monthly", "nextChargeDate": "2026-10-15"}"#)
+            let invalid = try await api.send(
+                .post, "/api/v1/subscriptions", json: #"{"name": "", "price": 0, "billingCycle": "monthly", "nextChargeDate": "2026-10-15"}"#)
             #expect(invalid.status == .unprocessableContent)
             #expect(try await getSummary(api).header == "HIT")
         }
@@ -450,14 +467,15 @@ private func getSummary(_ api: APIClient) async throws -> CachedSummary {
             _ = try await api.send(.get, "/api/v1/summary")
         }
 
-        #expect(harness.logs.messages == [
-            "summary cache miss", "summary cache store",
-            "summary cache hit",
-            "summary cache invalidated",
-            "summary cache miss", "summary cache store",
-            "summary cache expired", "summary cache miss", "summary cache store",
-            "summary cache expired", "summary cache miss", "summary computation failed",
-        ])
+        #expect(
+            harness.logs.messages == [
+                "summary cache miss", "summary cache store",
+                "summary cache hit",
+                "summary cache invalidated",
+                "summary cache miss", "summary cache store",
+                "summary cache expired", "summary cache miss", "summary cache store",
+                "summary cache expired", "summary cache miss", "summary computation failed",
+            ])
         let user = Logger.MetadataValue.string(userID.uuidString.lowercased())
         #expect(harness.logs.metadata(of: "summary cache hit")?["userId"] == user)
         #expect(harness.logs.metadata(of: "summary cache store")?["ttlSeconds"] == "60")

@@ -54,9 +54,12 @@ import VaporTesting
 
     @Test func registrationValidatesEveryField() async throws {
         try await TestSupport.withApp { app in
-            try await app.testing().test(.POST, "api/v1/auth/register", beforeRequest: { request in
-                try request.content.encode(["email": "not-an-email", "password": "short"])
-            }) { response in
+            try await app.testing().test(
+                .POST, "api/v1/auth/register",
+                beforeRequest: { request in
+                    try request.content.encode(["email": "not-an-email", "password": "short"])
+                }
+            ) { response in
                 #expect(response.status == .unprocessableEntity)
                 let failure = try TestSupport.errorBody(response)
                 #expect(failure.details.map(\.field) == ["email", "password"])
@@ -67,9 +70,12 @@ import VaporTesting
 
     @Test func passwordLongerThanBcryptLimitIsRejected() async throws {
         try await TestSupport.withApp { app in
-            try await app.testing().test(.POST, "api/v1/auth/register", beforeRequest: { request in
-                try request.content.encode(["email": "a@netly.kz", "password": String(repeating: "x", count: 73)])
-            }) { response in
+            try await app.testing().test(
+                .POST, "api/v1/auth/register",
+                beforeRequest: { request in
+                    try request.content.encode(["email": "a@netly.kz", "password": String(repeating: "x", count: 73)])
+                }
+            ) { response in
                 #expect(response.status == .unprocessableEntity)
                 let failure = try TestSupport.errorBody(response)
                 #expect(failure.details.first?.code == "too_long")
@@ -79,9 +85,12 @@ import VaporTesting
 
     @Test func missingFieldIsReportedByName() async throws {
         try await TestSupport.withApp { app in
-            try await app.testing().test(.POST, "api/v1/auth/register", beforeRequest: { request in
-                try request.content.encode(["email": "a@netly.kz"])
-            }) { response in
+            try await app.testing().test(
+                .POST, "api/v1/auth/register",
+                beforeRequest: { request in
+                    try request.content.encode(["email": "a@netly.kz"])
+                }
+            ) { response in
                 #expect(response.status == .unprocessableEntity)
                 let error = try TestSupport.errorBody(response).details.first
                 #expect(error?.field == "password")
@@ -103,15 +112,21 @@ import VaporTesting
     @Test func eleventhAuthAttemptInAMinuteIsTooManyRequests() async throws {
         try await TestSupport.withApp { app in
             for _ in 1...10 {
-                try await app.testing().test(.POST, "api/v1/auth/register", beforeRequest: { request in
-                    try request.content.encode(["email": "brute@netly.kz", "password": "short"])
-                }) { response in
+                try await app.testing().test(
+                    .POST, "api/v1/auth/register",
+                    beforeRequest: { request in
+                        try request.content.encode(["email": "brute@netly.kz", "password": "short"])
+                    }
+                ) { response in
                     #expect(response.status == .unprocessableEntity)
                 }
             }
-            try await app.testing().test(.POST, "api/v1//auth/register/", beforeRequest: { request in
-                try request.content.encode(["email": "brute@netly.kz", "password": "short"])
-            }) { response in
+            try await app.testing().test(
+                .POST, "api/v1//auth/register/",
+                beforeRequest: { request in
+                    try request.content.encode(["email": "brute@netly.kz", "password": "short"])
+                }
+            ) { response in
                 #expect(response.status == .tooManyRequests)
                 #expect(Int(response.headers.first(name: "Retry-After") ?? "") ?? 0 > 0)
                 let failure = try TestSupport.errorBody(response)
@@ -171,13 +186,18 @@ import VaporTesting
 /// Registration, login and roles against PostgreSQL. Enabled only when the `DB_*` variables are set.
 @Suite(.enabled(if: TestSupport.hasDatabase), .serialized)
 struct AccountTests {
-    private func register(_ app: Application, email: String = "alibek@netly.kz", password: String = "correct horse", extra: [String: String] = [:]) async throws -> User.Response {
+    private func register(_ app: Application, email: String = "alibek@netly.kz", password: String = "correct horse", extra: [String: String] = [:]) async throws
+        -> User.Response
+    {
         var body = ["email": email, "password": password]
         body.merge(extra) { $1 }
         var created: User.Response?
-        try await app.testing().test(.POST, "api/v1/auth/register", beforeRequest: { request in
-            try request.content.encode(body)
-        }) { response in
+        try await app.testing().test(
+            .POST, "api/v1/auth/register",
+            beforeRequest: { request in
+                try request.content.encode(body)
+            }
+        ) { response in
             #expect(response.status == .created)
             #expect(response.headers.first(name: .location) == "/api/v1/users/me")
             created = try response.content.decode(User.Response.self)
@@ -187,9 +207,12 @@ struct AccountTests {
 
     private func login(_ app: Application, email: String = "alibek@netly.kz", password: String = "correct horse") async throws -> AuthController.TokenResponse {
         var token: AuthController.TokenResponse?
-        try await app.testing().test(.POST, "api/v1/auth/login", beforeRequest: { request in
-            try request.content.encode(["email": email, "password": password])
-        }) { response in
+        try await app.testing().test(
+            .POST, "api/v1/auth/login",
+            beforeRequest: { request in
+                try request.content.encode(["email": email, "password": password])
+            }
+        ) { response in
             #expect(response.status == .ok)
             token = try response.content.decode(AuthController.TokenResponse.self)
         }
@@ -218,9 +241,12 @@ struct AccountTests {
     @Test func duplicateEmailIsConflictIgnoringCase() async throws {
         try await TestSupport.withApp(database: true) { app in
             _ = try await register(app)
-            try await app.testing().test(.POST, "api/v1/auth/register", beforeRequest: { request in
-                try request.content.encode(["email": "ALIBEK@netly.kz", "password": "another password"])
-            }) { response in
+            try await app.testing().test(
+                .POST, "api/v1/auth/register",
+                beforeRequest: { request in
+                    try request.content.encode(["email": "ALIBEK@netly.kz", "password": "another password"])
+                }
+            ) { response in
                 #expect(response.status == .conflict)
             }
         }
@@ -251,9 +277,12 @@ struct AccountTests {
             _ = try await register(app)
             var details: [String] = []
             for (email, password) in [("alibek@netly.kz", "wrong password"), ("nobody@netly.kz", "correct horse")] {
-                try await app.testing().test(.POST, "api/v1/auth/login", beforeRequest: { request in
-                    try request.content.encode(["email": email, "password": password])
-                }) { response in
+                try await app.testing().test(
+                    .POST, "api/v1/auth/login",
+                    beforeRequest: { request in
+                        try request.content.encode(["email": email, "password": password])
+                    }
+                ) { response in
                     #expect(response.status == .unauthorized)
                     details.append(try TestSupport.errorBody(response).message)
                 }

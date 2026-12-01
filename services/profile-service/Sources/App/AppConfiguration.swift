@@ -30,7 +30,8 @@ struct AppConfiguration: Sendable {
         }
 
         guard let jwtSecret = environment["JWT_SECRET"], !jwtSecret.isEmpty else {
-            throw InvalidConfiguration(description: "JWT_SECRET is required: the HS256 key shared with Budget Service, at least \(minimumJWTSecretLength) bytes")
+            throw InvalidConfiguration(
+                description: "JWT_SECRET is required: the HS256 key shared with Budget Service, at least \(minimumJWTSecretLength) bytes")
         }
         guard jwtSecret.utf8.count >= minimumJWTSecretLength else {
             throw InvalidConfiguration(description: "JWT_SECRET must be at least \(minimumJWTSecretLength) bytes long")

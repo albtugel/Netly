@@ -8,7 +8,8 @@ struct CreateUsers: AsyncMigration {
 
     func prepare(on database: any Database) async throws {
         let sql = database as! any SQLDatabase
-        try await sql.raw("""
+        try await sql.raw(
+            """
             CREATE TABLE users (
                 id UUID PRIMARY KEY,
                 email TEXT NOT NULL CHECK (char_length(email) BETWEEN 3 AND 254 AND email = lower(email)),
@@ -18,7 +19,8 @@ struct CreateUsers: AsyncMigration {
                 -- One account per address; the index behind it also serves the lookup on every login.
                 CONSTRAINT users_email_key UNIQUE (email)
             )
-            """).run()
+            """
+        ).run()
     }
 
     func revert(on database: any Database) async throws {

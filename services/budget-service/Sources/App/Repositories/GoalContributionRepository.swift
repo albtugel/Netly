@@ -53,7 +53,8 @@ struct PostgresGoalContributionRepository: GoalContributionRepository {
             }
         } catch let error as PostgresTransactionError {
             if let failure = error.closureError as? PSQLError,
-               failure.serverInfo?[.constraintName] == Self.savedWithinTargetConstraint {
+                failure.serverInfo?[.constraintName] == Self.savedWithinTargetConstraint
+            {
                 throw GoalTargetExceededError()
             }
             throw error

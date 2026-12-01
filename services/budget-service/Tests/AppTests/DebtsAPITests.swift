@@ -39,10 +39,11 @@ import Testing
             let response = try await APIClient(client: client, token: token).send(.post, "/api/v1/debts", json: body)
             #expect(response.status == .unprocessableContent)
             let failure = try TestSupport.errorBody(from: response)
-            #expect(failure.details == [
-                FieldError(field: "amount", code: "must_be_positive", message: "Must be greater than 0"),
-                FieldError(field: "dueDate", code: "must_be_in_future", message: "Must be after 2026-09-26"),
-            ])
+            #expect(
+                failure.details == [
+                    FieldError(field: "amount", code: "must_be_positive", message: "Must be greater than 0"),
+                    FieldError(field: "dueDate", code: "must_be_in_future", message: "Must be after 2026-09-26"),
+                ])
         }
     }
 
