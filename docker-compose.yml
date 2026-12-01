@@ -1,31 +1,58 @@
+# The whole system. First run: scripts/init-env.sh (creates .env), then docker compose up --build.
+# Compose reads .env for the ${...} values below. No secret has a default: without it compose stops with a message.
+name: netly # fixes the project name, so the volume is netly_pgdata whatever the checkout directory is called
+
+x-database-user: &database-user
+  DB_HOST: postgres # the service name; Docker's DNS resolves it inside the network
+  DB_PORT: 5432
+  DB_USER: ${DB_USER:-netly}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env (run scripts/init-env.sh)}
+
+# How both HTTP services are probed. /health includes the database, so a lost database makes them unhealthy.
+x-http-healthcheck: &http-healthcheck
+  interval: 10s
+  timeout: 5s # above the 2 s limit /health puts on its database query
+  retries: 3 # unhealthy after 3 failures in a row, about 30 s
+  start_period: 30s # failures during start-up are not counted
+
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped # comes back after a crash or a Docker restart, stays down after `docker compose stop`
     environment:
       POSTGRES_USER: ${DB_USER:-netly}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-netly}
-      POSTGRES_DB: netly_profile
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env (run scripts/init-env.sh)}
+      POSTGRES_DB: netly_profile # the first database; the init script below creates the second one
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./scripts/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh
+      - pgdata:/var/lib/postgresql/data # named volume: the data survives `docker compose down`
+      - ./scripts/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro # runs once, on an empty volume
     ports:
-      - "5432:5432"
+      # Loopback only: for psql and `swift run` on this machine, not reachable from the network.
+      - "127.0.0.1:5432:5432"
+    networks: [netly]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      # -h 127.0.0.1: the temporary server of the first initialization listens on the Unix socket only,
+      # so the container turns healthy only after init-databases.sh has created netly_budget.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d netly_profile"] # $$ is a literal $
       interval: 5s
+      timeout: 5s
       retries: 10
+      start_period: 10s
 
   # One-shot: creates or updates the users table, then exits. `profile` starts only after it succeeds.
   profile-migrate:
     build: ./services/profile-service
     image: netly-profile
-    command: ["migrate", "--yes"]
-    environment: &profile-database
-      DB_HOST: postgres
-      DB_PORT: 5432
+    command: ["migrate", "--yes"] # replaces the image's CMD; --yes answers the confirmation prompt
+    environment:
+      <<: *database-user # merges the database settings above
       DB_NAME: netly_profile
-      DB_USER: ${DB_USER:-netly}
-      DB_PASSWORD: ${DB_PASSWORD:-netly}
+      # Vapor runs the same configuration for every command, so migrate needs the secret too.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (run scripts/init-env.sh)}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    networks: [netly]
+    healthcheck:
+      disable: true # turns off the image's HEALTHCHECK: a one-shot container serves no HTTP
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,26 +60,34 @@ services:
   profile:
     build: ./services/profile-service
     image: netly-profile
+    restart: unless-stopped
     environment:
-      <<: *profile-database
-      JWT_SECRET: ${JWT_SECRET:-netly-dev-jwt-secret-change-me-32bytes}
+      <<: *database-user
+      DB_NAME: netly_profile
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (run scripts/init-env.sh)}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
-      - "8081:8081"
+      - "8081:8081" # host:container
+    networks: [netly]
+    healthcheck:
+      <<: *http-healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/health"] # 127.0.0.1 here is the container itself
     depends_on:
       profile-migrate:
-        condition: service_completed_successfully
+        condition: service_completed_successfully # starts only after the schema is in place
 
   # One-shot: applies pending migrations, then exits. `budget` starts only after it succeeds.
   budget-migrate:
     build: ./services/budget-service
     image: netly-budget
     command: ["migrate"]
-    environment: &budget-database
-      DB_HOST: postgres
-      DB_PORT: 5432
+    environment:
+      <<: *database-user
       DB_NAME: netly_budget
-      DB_USER: ${DB_USER:-netly}
-      DB_PASSWORD: ${DB_PASSWORD:-netly}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    networks: [netly]
+    healthcheck:
+      disable: true
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,18 +95,30 @@ services:
   budget:
     build: ./services/budget-service
     image: netly-budget
+    restart: unless-stopped
     environment:
-      <<: *budget-database
-      JWT_SECRET: ${JWT_SECRET:-netly-dev-jwt-secret-change-me-32bytes}
+      <<: *database-user
+      DB_NAME: netly_budget
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (run scripts/init-env.sh)} # the same key as profile
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Reserved for the planned income lookup in Profile Service; the code does not read it yet.
       PROFILE_SERVICE_URL: http://profile:8081
       SUMMARY_CACHE_TTL_SECONDS: ${SUMMARY_CACHE_TTL_SECONDS:-60}
     ports:
       - "8082:8082"
+    networks: [netly]
+    healthcheck:
+      <<: *http-healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/health"]
     depends_on:
       budget-migrate:
         condition: service_completed_successfully
       profile:
-        condition: service_started
+        condition: service_healthy
+
+networks:
+  netly: # the one network of the system; containers find each other by service name
+    name: netly # a fixed name, so scripts/test.sh can join it
 
 volumes:
   pgdata:

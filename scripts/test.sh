@@ -2,8 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [ -f .env ]; then
+    # shellcheck disable=SC1091
+    set -a && . ./.env && set +a
+fi
 DB_USER=${DB_USER:-netly}
-DB_PASSWORD=${DB_PASSWORD:-netly}
+: "${DB_PASSWORD:?set DB_PASSWORD in .env (run scripts/init-env.sh)}"
+export DB_PASSWORD
 SERVICES=${*:-profile budget}
 
 docker compose up -d --wait postgres >/dev/null
@@ -16,9 +21,10 @@ done
 mkdir -p coverage
 for service in $SERVICES; do
     echo "== $service-service"
-    docker run --rm --network netly_default \
+    # `-e DB_PASSWORD` without a value passes the variable through, keeping it off the command line.
+    docker run --rm --network netly \
         -v "$PWD/services/$service-service":/src -v "$PWD/coverage":/coverage -w /src \
-        -e DB_HOST=postgres -e DB_NAME="netly_${service}_test" -e DB_USER="$DB_USER" -e DB_PASSWORD="$DB_PASSWORD" \
+        -e DB_HOST=postgres -e DB_NAME="netly_${service}_test" -e DB_USER="$DB_USER" -e DB_PASSWORD \
         -e SERVICE="$service" \
         swift:6.2-noble bash -c '
             set -euo pipefail
