@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer commit on the same ref makes the running check obsolete.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# lint -> test -> docker: each job starts only when the one before it has passed.
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # swift-format from the same toolchain the services are built with; --strict turns every finding into a failure.
+      # .swift-format is JSON and cannot carry comments. It is the swift-format default with 4 spaces, 160 columns and
+      # two rules switched off: DontRepeatTypeInStaticProperties (would rename APIError.internalError) and
+      # OnlyOneTrailingClosureArgument (VaporTesting requests pass a closure argument and a trailing closure).
+      - name: Lint Swift
+        run: >
+          docker run --rm -v "$PWD":/src:ro -w /src swift:6.2-noble
+          swift format lint --strict --recursive
+          services/profile-service/Sources services/profile-service/Tests
+          services/budget-service/Sources services/budget-service/Tests
+
+      - name: Lint Dockerfiles
+        run: |
+          for dockerfile in services/*/Dockerfile; do
+              echo "$dockerfile"
+              docker run --rm -i hadolint/hadolint:v2.15.1-debian < "$dockerfile"
+          done
+
+      - name: Validate docker-compose.yml
+        run: |
+          ./scripts/init-env.sh
+          docker compose config -q
+
+  test:
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache/restore@v6
+        id: dependencies
+        with:
+          path: |
+            services/*/.build
+            services/*/Package.resolved
+          key: spm-${{ runner.os }}-${{ runner.arch }}-swift6.2-${{ hashFiles('services/*/Package.swift') }}
+
+      - name: Install dependencies
+        run: |
+          for service in profile budget; do
+              docker run --rm -v "$PWD/services/$service-service":/src -w /src swift:6.2-noble swift package resolve
+          done
+          # The container runs as root; hand the files back to the runner user so that the cache can be saved.
+          sudo chown -R "$(id -u):$(id -g)" services
+
+      # Saved right here, so the cache holds the downloaded dependencies and not gigabytes of build products.
+      - uses: actions/cache/save@v6
+        if: steps.dependencies.outputs.cache-hit != 'true'
+        with:
+          path: |
+            services/*/.build
+            services/*/Package.resolved
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+
+      - name: Create .env with throwaway secrets
+        run: ./scripts/init-env.sh
+
+      # Both services against a real PostgreSQL. A failing test fails this job, and the docker job does not start.
+      - name: Test
+        run: ./scripts/test.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+
+  docker:
+    needs: test
+    runs-on: ubuntu-24.04
+    # Two release builds from scratch; there is no layer cache between runs.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create .env with throwaway secrets
+        run: ./scripts/init-env.sh
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start the system and wait until it is healthy
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Smoke test
+        run: ./scripts/smoke.sh
+
+      - name: Container state and logs
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color
+
+      - name: Stop and remove everything
+        if: always()
+        run: docker compose down -v
