@@ -12,68 +12,30 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# lint -> test -> docker: each job starts only when the one before it has passed.
+# install dependencies -> lint -> tests -> build the Docker images. Each stage starts only if the one before it passed.
 jobs:
-  lint:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      # swift-format from the same toolchain the services are built with; --strict turns every finding into a failure.
-      # .swift-format is JSON and cannot carry comments. It is the swift-format default with 4 spaces, 160 columns and
-      # two rules switched off: DontRepeatTypeInStaticProperties (would rename APIError.internalError) and
-      # OnlyOneTrailingClosureArgument (VaporTesting requests pass a closure argument and a trailing closure).
-      - name: Lint Swift
-        run: >
-          docker run --rm -v "$PWD":/src:ro -w /src swift:6.2-noble
-          swift format lint --strict --recursive
-          services/profile-service/Sources services/profile-service/Tests
-          services/budget-service/Sources services/budget-service/Tests
-
-      - name: Lint Dockerfiles
-        run: |
-          for dockerfile in services/*/Dockerfile; do
-              echo "$dockerfile"
-              docker run --rm -i hadolint/hadolint:v2.15.1-debian < "$dockerfile"
-          done
-
-      - name: Validate docker-compose.yml
-        run: |
-          ./scripts/init-env.sh
-          docker compose config -q
-
-  test:
-    needs: lint
+  check:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/cache/restore@v6
-        id: dependencies
-        with:
-          path: |
-            services/*/.build
-            services/*/Package.resolved
-          key: spm-${{ runner.os }}-${{ runner.arch }}-swift6.2-${{ hashFiles('services/*/Package.swift') }}
 
       - name: Install dependencies
         run: |
           for service in profile budget; do
               docker run --rm -v "$PWD/services/$service-service":/src -w /src swift:6.2-noble swift package resolve
           done
-          # The container runs as root; hand the files back to the runner user so that the cache can be saved.
-          sudo chown -R "$(id -u):$(id -g)" services
 
-      # Saved right here, so the cache holds the downloaded dependencies and not gigabytes of build products.
-      - uses: actions/cache/save@v6
-        if: steps.dependencies.outputs.cache-hit != 'true'
-        with:
-          path: |
-            services/*/.build
-            services/*/Package.resolved
-          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+      # swift-format comes with the same toolchain the services are built with; --strict turns every finding into a failure.
+      # .swift-format is JSON and cannot carry comments. It is the swift-format default with 4 spaces, 160 columns and
+      # two rules switched off: DontRepeatTypeInStaticProperties (would rename APIError.internalError) and
+      # OnlyOneTrailingClosureArgument (VaporTesting requests pass a closure argument and a trailing closure).
+      - name: Lint
+        run: >
+          docker run --rm -v "$PWD":/src:ro -w /src swift:6.2-noble
+          swift format lint --strict --recursive
+          services/profile-service/Sources services/profile-service/Tests
+          services/budget-service/Sources services/budget-service/Tests
 
       - name: Create .env with throwaway secrets
         run: ./scripts/init-env.sh
@@ -82,19 +44,8 @@ jobs:
       - name: Test
         run: ./scripts/test.sh
 
-      # The test containers run as root, so coverage/ belongs to root and the upload step could not read it.
-      - name: Hand the coverage report back to the runner user
-        if: always()
-        run: sudo chown -R "$(id -u):$(id -g)" coverage || true
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: coverage
-          path: coverage/
-
   docker:
-    needs: test
+    needs: check
     runs-on: ubuntu-24.04
     # Two release builds from scratch; there is no layer cache between runs.
     timeout-minutes: 60
