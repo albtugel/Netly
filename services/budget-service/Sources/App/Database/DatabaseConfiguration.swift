@@ -6,7 +6,7 @@ extension PostgresClient.Configuration {
     static let requiredEnvironmentVariables = ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"]
 
     /// Reads the connection from `DB_HOST`, `DB_PORT` (default 5432), `DB_NAME`, `DB_USER` and `DB_PASSWORD`.
-    /// `DB_SSLMODE=require` forces TLS; otherwise the connection is plain, as on the internal compose network.
+    /// `DB_SSLMODE=require` forces TLS; otherwise the connection is plain, as when the database runs on the same host.
     static func fromEnvironment(_ environment: [String: String]) throws -> Self {
         let missing = requiredEnvironmentVariables.filter { environment[$0]?.isEmpty ?? true }
         guard missing.isEmpty else {

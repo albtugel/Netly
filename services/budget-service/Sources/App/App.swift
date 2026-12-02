@@ -22,7 +22,7 @@ struct App {
         case nil, "serve":
             let app = try await buildApplication(configuration: try AppConfiguration.fromEnvironment(environment))
             try await app.runService()
-        // Migrations need the database only, so the one-shot containers do not get the JWT secret.
+        // Migrations need the database only, so `migrate` and `rollback` run without the JWT secret.
         case "migrate":
             try await withPostgresClient(try .fromEnvironment(environment)) { client, logger in
                 try await BudgetMigrations.apply(client: client, logger: logger)

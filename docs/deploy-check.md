@@ -52,7 +52,7 @@ Each row is one requirement of the assignment ("Как делать" or "Рез�
 | At least two services in one network | Three processes on one host and one loopback network: PostgreSQL (`127.0.0.1:5440`), Profile Service (`:8081`), Budget Service (`:8082`). Equivalent of a compose network: there is one host, so there is no separate virtual network. | `status.txt`, `ports.txt` |
 | Persistent storage for the database data (named volume) | The cluster is `.run/pgdata`. `stack.sh down` stops everything and keeps it; `reset --yes` is the only command that deletes it. A user registered before `down` can log in after `up`, and its row is still in `users`. | `persist.txt` |
 | Addressing by the service name, not `localhost` | Equivalent: by configured names, never written in code. `DB_HOST`, `DB_PORT`, `PROFILE_SERVICE_URL` and the ports are read from `.env` and passed to the processes as environment variables. With one host the name is `localhost`; a split deployment changes `.env`, not the code. The `by service name` mechanism of a container network does not exist here. | `.env.example`, `stack.sh` (`load_env`, `start_service`) |
-| Result: one command starts everything | `./scripts/stack.sh up` from an empty `.run/pgdata`: builds if needed, creates and starts PostgreSQL, applies the migrations, starts Profile, waits for its `/health` 200, starts Budget and waits for its `/health` 200. Takes 5.6 s when the binaries exist. A second and third `up` change nothing. | `stack-up.txt`, `persist.txt` |
+| Result: one command starts everything | `./scripts/stack.sh up` from an empty `.run/pgdata`: builds if needed, creates and starts PostgreSQL, applies the migrations, starts Profile, waits for its `/health` 200, starts Budget and waits for its `/health` 200. Takes 5.6 s when the binaries exist. Running `up` again on a running stack starts nothing twice (`start_service` prints "already running"; read from the script, not captured as output). | `stack-up.txt`, `persist.txt` |
 
 ### 3. Configuration and secrets
 
@@ -288,7 +288,7 @@ Request counts by route and status show who calls what and how often fails (the 
 
 **`/health` with the database stopped.** `./scripts/stack.sh db-stop`, `curl -i localhost:8082/health` gives `503` and `"database":"down"`; `./scripts/stack.sh status` exits 1; `./scripts/stack.sh db-start` brings both back to 200 (Budget needs a few seconds to reconnect).
 
-**Where CI runs the tests and what a failing test does.** In the `Test` step of the `check` job (`./scripts/test.sh`, PostgreSQL on the runner). The step exits non-zero, the job stops, so `Build` and `Deploy check` do not run, and the push shows a red status. The lint step before it works the same way.
+**Where CI runs the tests and what a failing test does.** In the `Test` step of the `check` job (`./scripts/test.sh`, PostgreSQL on the runner). The step exits non-zero, the job stops, so `Build` and `Deploy check` do not run, and the push shows a red status. The lint step before it works the same way. A real example: run [46841822402](https://github.com/albtugel/Netly/actions/runs/46841822402) failed in `Test` (the dependencies did not compile on Swift 6.2), and `Build` and `Deploy check` were skipped.
 
 **`build.sh` line by line.** `set -euo pipefail` stops at the first error. `cd "$(dirname "$0")/.."` runs it from the repository root whatever the current directory. `id -u` equal to 0 exits with the reason: the services must not run as root. Step 1, `swift package resolve` per service: dependencies are fetched on their own. Step 2, `swift build -c release --product App` per service: the optimized binary; `install -m 755` copies it from the build directory (`--show-bin-path`) to `.run/bin/<service>`.
 
@@ -304,6 +304,7 @@ Request counts by route and status show who calls what and how often fails (the 
 - `stack.sh up` rebuilds nothing when `.run/bin` exists: after a code change run `scripts/build.sh`.
 - Nothing restarts a service that crashes or reports 503; `stack.sh status` only shows it.
 - The tests were not run locally for this protocol; their result is the CI run linked at the top.
+- `stack.sh` trusts the pid files: after a reboot a stale pid could belong to another process of the same user. `scripts/dev-token.sh` passes the signing key to `openssl` as an argument, which another local user could see in `ps`: it is a single-user development helper.
 
 ## Evidence files
 
