@@ -2,7 +2,9 @@
 
 A protocol of the manual check of the Budget Service summary cache: the normal path (miss, hits, expiry) and the failure path (invalidation after writes, PostgreSQL stopped). Everything below is the real output of one run on 2026-11-18 against the docker compose stack; only the `Date`, `Server` and `Content-Length` headers are left out and JSON is compacted with `jq -c`.
 
-> **Note.** The run predates the containerization work and its output is kept as it was. Since then `GET /health` checks the database (`503` while PostgreSQL is stopped, unlike in step 4), the logs are JSON lines, compose needs a `.env` made by `scripts/init-env.sh`, and `profile` must be healthy before `budget` starts. The same cache scenario against the current stack is part of [`deploy-check.md`](deploy-check.md).
+> **Note.** The run predates the containerization work and its output is kept as it was. Since then `GET /health` checks the database (`503` while PostgreSQL is stopped, unlike in step 4), the logs are JSON lines, the stack needs a `.env` made by `scripts/init-env.sh`, and `profile` must be healthy before `budget` starts. The same cache scenario against the current stack is part of [`deploy-check.md`](deploy-check.md).
+>
+> The `docker` commands below are real: the stack was started by Docker Compose at that time. Docker is no longer used; the stack is started by `scripts/stack.sh up`, and PostgreSQL is stopped and started with `scripts/stack.sh db-stop` and `db-start`.
 
 ## What is checked
 

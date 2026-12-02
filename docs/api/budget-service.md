@@ -8,7 +8,7 @@ All examples below are real responses from the service running against PostgreSQ
 
 | Topic          | Rule                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
-| Base URL       | `http://localhost:8082` under docker compose; every resource lives under `/api/v1`                     |
+| Base URL       | `http://localhost:8082` with `scripts/stack.sh up`; every resource lives under `/api/v1`                     |
 | Format         | JSON in both directions; keys in responses are sorted alphabetically                                   |
 | Money          | JSON number, at most two decimal places (`119.88`), stored as `NUMERIC(12,2)`                          |
 | Dates          | `YYYY-MM-DD` strings for calendar days; `createdAt` / `updatedAt` are ISO 8601 UTC timestamps          |

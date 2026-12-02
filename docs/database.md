@@ -193,8 +193,9 @@ Profile Service ведёт свою схему миграциями Fluent (та
 | `CreateUsers.swift`     | `001_create_users`: таблица `users` с UNIQUE email и CHECK на роль   |
 
 ```bash
-docker compose run --rm profile-migrate                  # применить
-docker compose run --rm profile migrate --revert --yes   # откатить последний пакет
+# из корня репозитория, настройки .env загружены: set -a && . ./.env && set +a
+DB_NAME=netly_profile .run/bin/profile migrate --yes            # применить
+DB_NAME=netly_profile .run/bin/profile migrate --revert --yes   # откатить последний пакет
 ```
 
 Инструмент — [`postgres-migrations`](https://github.com/hummingbird-project/postgres-migrations) из экосистемы Hummingbird. Применённые миграции он записывает в таблицу `_hb_pg_migrations` и выполняет их в одной транзакции: если упадёт любая, схема останется прежней.
@@ -205,11 +206,11 @@ App rollback   # откатить последнюю применённую ми
 App            # запустить сервер; он не стартует, если схема отстаёт от кода
 ```
 
-Под docker compose:
+Собранный бинарник (`scripts/build.sh`; `scripts/stack.sh up` сам применяет миграции перед запуском сервисов):
 
 ```bash
-docker compose run --rm budget migrate
-docker compose run --rm budget rollback
+DB_NAME=netly_budget .run/bin/budget migrate
+DB_NAME=netly_budget .run/bin/budget rollback
 ```
 
 ## Транзакция: пополнение цели

@@ -9,7 +9,7 @@
 Настройки читаются из тех же переменных, что у Budget Service: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `JWT_SECRET` (обязателен, не короче 32 байт; без него сервис не стартует), `PORT`, `LOG_LEVEL` (`trace`, `debug`, `info` по умолчанию, `notice`, `warning`, `error`, `critical`; другое значение останавливает запуск с сообщением). Значения секретов в репозитории нет: `DB_PASSWORD` и `JWT_SECRET` берутся из `.env` (см. `.env.example`). `App migrate` и `App make-admin` тоже читают `JWT_SECRET`, потому что настройка приложения общая.
 
 ```bash
-docker compose up -d postgres
+../../scripts/stack.sh db-start        # PostgreSQL из .run/pgdata, обе базы созданы
 set -a && . ../../.env && set +a
 export DB_NAME=netly_profile PORT=8081
 swift run App migrate --yes          # создать таблицу users
@@ -48,7 +48,7 @@ swift run App make-admin a@netly.kz  # выдать роль admin сущест�
 ## Тесты
 
 ```bash
-docker run --rm -v "$PWD":/src -w /src swift:6.2-noble swift test
+swift test
 ```
 
 Проверки доступа, валидации, health и модульные тесты работают без базы (недоступную базу для `/health` имитирует подставленный пробник, а один тест идет в реальный пул на порт, где никто не слушает). Регистрация, вход и роли проверяются на PostgreSQL, если заданы `DB_*`, причем только в базе с суффиксом `_test`: тесты очищают таблицу `users` и не должны трогать рабочую `netly_profile`. Все тесты вместе с отчетом о покрытии запускает `scripts/test.sh profile` из корня репозитория.

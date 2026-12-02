@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Auth demo: register and log in through Profile Service, then call Budget Service with the issued token.
 # Shows the status codes the API is built around: 201, 200, 422, 401, 403, 404.
-# Needs the compose stack running: scripts/init-env.sh once, then docker compose up -d --build
+# Needs the stack running: scripts/init-env.sh once, then scripts/stack.sh up
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -13,7 +13,7 @@ info:
     * Every response, errors included, carries an `X-Request-ID` header. Send your own `X-Request-ID` (1 to 64 printable ASCII characters) to find the request in the logs; otherwise one is generated.
 servers:
   - url: http://localhost:8082
-    description: docker compose
+    description: scripts/stack.sh up
 security:
   - bearerAuth: []
 
@@ -39,7 +39,7 @@ paths:
       description: |
         Runs `SELECT 1` through the service's database connection and answers within 2 seconds at most.
         The response changes when the database is unreachable, failing or slower than 2 seconds, so a load balancer
-        or `docker compose` healthcheck can tell a service that is running from one that is able to work.
+        or a monitoring probe can tell a service that is running from one that is able to work.
         The reason for a failure is written to the log, never to the response. Public: no token needed.
       operationId: getHealth
       security: []

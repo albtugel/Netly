@@ -1,9 +1,0 @@
-# Local build output and editor state stay out of the build context. Tests/ must stay: Package.swift declares the test target.
-.build/
-.swiftpm/
-core
-Package.resolved
-Dockerfile
-.dockerignore
-.DS_Store
-*.md

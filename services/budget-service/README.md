@@ -8,9 +8,10 @@ Framework: Hummingbird 2. Default port: 8082.
 
 ```bash
 ../../scripts/init-env.sh           # once: creates .env with a generated DB_PASSWORD and JWT_SECRET
-docker compose up -d --wait postgres
+../../scripts/stack.sh db-start     # PostgreSQL from .run/pgdata, with both databases
 set -a && . ../../.env && set +a
-swift run
+DB_NAME=netly_budget swift run App migrate
+DB_NAME=netly_budget swift run
 ```
 
 | Variable | Default   | Purpose            |
@@ -22,14 +23,14 @@ swift run
 | `DB_NAME` | — | Database name, required |
 | `DB_USER` | — | Database user, required |
 | `DB_PASSWORD` | — | Database password, required |
-| `DB_SSLMODE` | — | `require` forces TLS; otherwise the connection is plain, as on the internal compose network |
+| `DB_SSLMODE` | — | `require` forces TLS; otherwise the connection is plain, as on this machine |
 | `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `notice`, `warning`, `error` or `critical`; anything else stops start-up with a message |
 | `SUMMARY_CACHE_TTL_SECONDS` | `60` | How long `GET /api/v1/summary` is served from the in-process cache, 0 to 86400 seconds; `0` turns the cache off |
 
 The connection is configured only through these variables; [`.env.example`](../../.env.example) lists them, and the secrets (`DB_PASSWORD`, `JWT_SECRET`) have no value in the repository. The service refuses to start if a required one is missing, and on start-up logs the server it connected to (never the password or the JWT secret):
 
 ```json
-{"time":"2026-11-18T10:04:42.207Z","level":"info","service":"netly-budget","message":"Connected to PostgreSQL 16.15 at postgres:5432, database netly_budget as netly"}
+{"time":"2026-11-18T10:04:42.207Z","level":"info","service":"netly-budget","message":"Connected to PostgreSQL 16.16 at localhost:5440, database netly_budget as netly"}
 ```
 
 ## Health, logs and metrics
@@ -40,7 +41,8 @@ The connection is configured only through these variables; [`.env.example`](../.
 - **`GET /metrics`** (Prometheus text format 0.0.4, no token): `http_requests_total{method,route,status}`, the `http_request_duration_seconds` histogram, `process_start_time_seconds` and `summary_cache_events_total{event}`. The values live in the process and restart from zero with it.
 
 ```bash
-docker compose logs --no-log-prefix budget | jq -c 'select(.requestId == "demo-req-1")'
+# the log of scripts/stack.sh up; -R with fromjson? skips any line that is not JSON
+jq -cR 'fromjson? | select(.requestId == "demo-req-1")' ../../.run/logs/budget.log
 curl -s localhost:8082/metrics | grep '^http_requests_total'
 ```
 
@@ -54,7 +56,7 @@ The schema lives in migrations under [`Sources/App/Database/Migrations`](Sources
 | `App rollback` | Reverts the newest migration                                         |
 | `App` / `App serve` | Starts the server; refuses to start if the schema is behind the code |
 
-Under docker compose the one-shot `budget-migrate` container runs `migrate` before `budget` starts; run the commands by hand with `docker compose run --rm budget-migrate` and `docker compose run --rm budget rollback`.
+`scripts/stack.sh up` runs `migrate` before it starts `budget`. By hand, with the settings of `.env` loaded: `DB_NAME=netly_budget .run/bin/budget migrate` and `DB_NAME=netly_budget .run/bin/budget rollback` from the repository root.
 
 Tables, keys, constraints, index rationale and the ER diagram: [`docs/database.md`](../../docs/database.md).
 
@@ -62,8 +64,6 @@ Tables, keys, constraints, index rationale and the ER diagram: [`docs/database.m
 
 ```bash
 swift test
-# or, without a local Swift 6.2 toolchain:
-docker run --rm -v "$PWD":/src -w /src swift:6.2-noble swift test
 ```
 
 Integration tests against a real PostgreSQL run only when the `DB_*` variables are set and `DB_NAME` ends in `_test`; each test empties the tables first, so the working `netly_budget` is never touched:
@@ -72,7 +72,7 @@ Integration tests against a real PostgreSQL run only when the `DB_*` variables a
 set -a && . ../../.env && set +a && DB_NAME=netly_budget_test swift test
 ```
 
-`scripts/test.sh budget` from the repository root creates the test database and writes a coverage report to `coverage/`.
+`scripts/test.sh budget` from the repository root recreates the empty test database and runs the tests against it.
 
 ## Summary cache
 
