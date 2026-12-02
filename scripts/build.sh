@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds both services into optimized production binaries: .run/bin/profile and .run/bin/budget.
-# Works on macOS and Linux; needs Swift 6.2 or newer. Run it again after a code change: only what changed is rebuilt.
+# Works on macOS and Linux; needs Swift 6.4 or newer. Run it again after a code change: only what changed is rebuilt.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
