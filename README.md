@@ -314,12 +314,16 @@ Without the database variables, `swift test` inside a service directory runs eve
 
 ### What the tests cover
 
-| Kind | Profile Service | Budget Service |
-| ---- | --------------- | -------------- |
-| Unit, no network or database | 14 | 24 |
-| API through the framework's test client | 11 | 52 |
-| API and repositories against PostgreSQL | 6 | 10 |
-| Total | 31 | 86 |
+| Service | Tests |
+| ------- | ----- |
+| Profile Service | 58 |
+| Budget Service | 112 |
+
+The counts include the tests added for the health check, the JSON logs, the request id, the metrics and the configuration (`HOST`, `JWT_SECRET`, `LOG_LEVEL`); the CI log of every run shows them. The three kinds below are as they were counted in PR5.
+
+- Unit, no network or database: Profile 14, Budget 24
+- API through the framework's test client: Profile 11, Budget 52
+- API and repositories against PostgreSQL: Profile 6, Budget 10
 
 Unit tests cover the business rules: email normalization and format, the 15-minute token, the rate limiter window, money and text validation, the savings-goal rules (saved amount within the target, a past target date checked only when it changes, priority 1 to 10), the monthly equivalents and partial updates. API tests pair a success with a failure for every operation: registration, login, roles, CRUD of each budget resource, goal contributions, a missing, forged or expired token on every protected route, and the error format. The summary cache is tested with a counting repository (a hit within the TTL reads nothing), an injected clock (expiry), every kind of write (invalidation), two users (isolation) and a repository that fails, hangs or ignores cancellation (failures are not cached, `503` after the limit instead of a hang).
 
