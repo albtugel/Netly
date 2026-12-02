@@ -79,6 +79,8 @@ $ psql -c "SELECT indexname FROM pg_indexes WHERE tablename = 'goals' ORDER BY 1
 
 ```
 
+> **Примечание.** Блоки ниже сняты 2026-10-07 и оставлены как есть. Позже секрет JWT по умолчанию вместе с предупреждением `JWT_SECRET is the public development secret` удален, а журнал стал выводиться в JSON (см. [`deploy-check.md`](deploy-check.md)).
+
 ```console
 $ docker compose run --rm --no-deps budget    # сервер на откаченной схеме
 2026-10-06T20:45:53+0000 warning netly-budget: [App] JWT_SECRET is the public development secret; set a private one outside local development

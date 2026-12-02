@@ -11,7 +11,7 @@ private let postgresTestConfiguration = (try? PostgresClient.Configuration.fromE
     .flatMap { $0.database?.hasSuffix("_test") == true ? $0 : nil }
 
 /// Runs the HTTP API against a real database. Enabled only when the `DB_*` variables are set, e.g.
-/// `DB_HOST=localhost DB_NAME=netly_budget_test DB_USER=netly DB_PASSWORD=netly swift test`.
+/// `set -a && . ../../.env && set +a && DB_NAME=netly_budget_test swift test`.
 @Suite(.enabled(if: postgresTestConfiguration != nil), .serialized)
 struct PostgresIntegrationTests {
     /// A running client on a fully migrated database.

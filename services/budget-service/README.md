@@ -7,7 +7,8 @@ Framework: Hummingbird 2. Default port: 8082.
 ## Run
 
 ```bash
-cp ../../.env.example ../../.env    # once; set DB_PASSWORD and JWT_SECRET (scripts/init-env.sh generates them)
+../../scripts/init-env.sh           # once: creates .env with a generated DB_PASSWORD and JWT_SECRET
+docker compose up -d --wait postgres
 set -a && . ../../.env && set +a
 swift run
 ```

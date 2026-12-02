@@ -2,6 +2,8 @@
 
 A protocol of the manual check of the Budget Service summary cache: the normal path (miss, hits, expiry) and the failure path (invalidation after writes, PostgreSQL stopped). Everything below is the real output of one run on 2026-11-18 against the docker compose stack; only the `Date`, `Server` and `Content-Length` headers are left out and JSON is compacted with `jq -c`.
 
+> **Note.** The run predates the containerization work and its output is kept as it was. Since then `GET /health` checks the database (`503` while PostgreSQL is stopped, unlike in step 4), the logs are JSON lines, compose needs a `.env` made by `scripts/init-env.sh`, and `profile` must be healthy before `budget` starts. The same cache scenario against the current stack is part of [`deploy-check.md`](deploy-check.md).
+
 ## What is checked
 
 `GET /api/v1/summary` adds up the user's monthly commitments from three reads (subscriptions, debts, active goals). The result is cached per user in the service's memory for `SUMMARY_CACHE_TTL_SECONDS` and dropped by every write that changes it. The `X-Cache` response header (`HIT` or `MISS`) and the service log show which path a request took.
