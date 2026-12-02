@@ -12,18 +12,32 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# install dependencies -> lint -> tests -> build the Docker images. Each stage starts only if the one before it passed.
+# install dependencies -> lint -> tests -> build -> deploy check. Each step starts only if the one before it passed,
+# so a failing test stops the job before the build.
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+
+      # --- Runner setup: the only steps that depend on the runner image. Swap them if the runner changes. ---
+      - name: Set up Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.2"
+
+      # The Ubuntu runner image ships PostgreSQL 16; stack.sh finds it in /usr/lib/postgresql/*/bin and starts its own
+      # cluster in .run/. Install the package only if the image does not have it.
+      - name: PostgreSQL binaries
+        run: |
+          ls /usr/lib/postgresql/*/bin/pg_ctl || { sudo apt-get update && sudo apt-get install -y postgresql; }
+      # --- End of runner setup ---
 
       - name: Install dependencies
         run: |
           for service in profile budget; do
-              docker run --rm -v "$PWD/services/$service-service":/src -w /src swift:6.2-noble swift package resolve
+              (cd "services/$service-service" && swift package resolve)
           done
 
       # swift-format comes with the same toolchain the services are built with; --strict turns every finding into a failure.
@@ -32,7 +46,6 @@ jobs:
       # OnlyOneTrailingClosureArgument (VaporTesting requests pass a closure argument and a trailing closure).
       - name: Lint
         run: >
-          docker run --rm -v "$PWD":/src:ro -w /src swift:6.2-noble
           swift format lint --strict --recursive
           services/profile-service/Sources services/profile-service/Tests
           services/budget-service/Sources services/budget-service/Tests
@@ -40,36 +53,24 @@ jobs:
       - name: Create .env with throwaway secrets
         run: ./scripts/init-env.sh
 
-      # Both services against a real PostgreSQL. A failing test fails this job, and the docker job does not start.
+      # Both services against a real PostgreSQL. A failing test fails the step and the job stops here.
       - name: Test
         run: ./scripts/test.sh
 
-  docker:
-    needs: check
-    runs-on: ubuntu-24.04
-    # Two release builds from scratch; there is no layer cache between runs.
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
+      # The analogue of building the image: optimized release binaries of both services.
+      - name: Build
+        run: ./scripts/build.sh
 
-      - name: Create .env with throwaway secrets
-        run: ./scripts/init-env.sh
-
-      - name: Build images
-        run: docker compose build
-
-      - name: Start the system and wait until it is healthy
-        run: docker compose up -d --wait --wait-timeout 180
-
-      - name: Smoke test
-        run: ./scripts/smoke.sh
-
-      - name: Container state and logs
-        if: failure()
+      # Migrations on the still empty netly_profile and netly_budget databases, both services, then the end-to-end scenarios.
+      - name: Deploy check
         run: |
-          docker compose ps -a
-          docker compose logs --no-color
+          ./scripts/stack.sh up
+          ./scripts/smoke.sh
 
-      - name: Stop and remove everything
+      - name: Service logs
+        if: failure()
+        run: tail -n 200 .run/logs/*.log
+
+      - name: Stop the system
         if: always()
-        run: docker compose down -v
+        run: ./scripts/stack.sh down
