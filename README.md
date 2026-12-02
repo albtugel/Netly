@@ -1,5 +1,7 @@
 # Netly
 
+[![CI](https://github.com/albtugel/Netly/actions/workflows/ci.yml/badge.svg)](https://github.com/albtugel/Netly/actions/workflows/ci.yml)
+
 ## Domain
 
 Personal finance: tracking income, mandatory expenses, subscriptions, debts, actual spending and savings goals. The app converts income of different periodicity into a monthly equivalent, computes the free balance and distributes it across goals by priority.
@@ -16,7 +18,7 @@ The business problem, user stories with acceptance criteria and the decompositio
 
 > The diagram currently shows Profile Service and Budget Service. `spending-service` is described below and will be added to the diagram along with its implementation.
 
-The client talks to all three services directly over HTTPS. Authentication is based on JWT: the token is issued by Profile Service, while Budget Service and Spending Service verify its signature with a shared secret. The token is signed with HS256, carries the user id in `sub` and an expiry in `exp`; the shared `JWT_SECRET` must be at least 32 bytes long, and Budget Service refuses to start otherwise. The databases live on the internal network and are not reachable from outside.
+The client talks to all three services directly over HTTPS. Authentication is based on JWT: the token is issued by Profile Service, while Budget Service and Spending Service verify its signature with a shared secret. The token is signed with HS256, carries the user id in `sub` and an expiry in `exp`; the shared `JWT_SECRET` is required and at least 32 bytes long, and both services refuse to start otherwise. The databases live on the internal network and are not reachable from outside.
 
 The system contains a single synchronous call, in one direction only: Budget Service asks Profile Service for the monthly income and mandatory expenses. There are no reverse calls and no cycles.
 
@@ -81,17 +83,50 @@ Requires Swift 6.2 or newer (Budget Service depends on Hummingbird 2, which need
 
 ### All services via Docker
 
+Needs Docker with Compose v2 (`openssl` for the secrets; `curl` and `jq` for the checks).
+
 ```bash
-docker compose up --build
+./scripts/init-env.sh          # once: creates .env with generated secrets
+docker compose up --build      # builds both images and starts everything; add -d --wait to return when healthy
 ```
 
-Set `JWT_SECRET` (at least 32 bytes) to override the development secret used by default. Every setting is listed in [`.env.example`](.env.example); copy it to `.env` to change them, and docker compose picks the file up.
+Compose starts `postgres`, which hosts two databases (`netly_profile` and `netly_budget`). The one-shot `profile-migrate` and `budget-migrate` containers then apply the migrations and exit with code 0, and `profile` and `budget` start after them (`budget` also waits for a healthy `profile`). The first build compiles both services in release mode and takes several minutes.
 
-This brings up the `profile`, `budget` and `postgres` containers, with `postgres` hosting two databases (`netly_profile` and `netly_budget`). Before each service starts, its one-shot `profile-migrate` or `budget-migrate` container applies pending database migrations.
+| Container  | Published on             | State when everything works |
+| ---------- | ------------------------ | --------------------------- |
+| `postgres` | `127.0.0.1:5432` only    | `healthy` (`pg_isready`)    |
+| `profile`  | `127.0.0.1:8081` only    | `healthy` (`GET /health`)   |
+| `budget`   | `127.0.0.1:8082` only    | `healthy` (`GET /health`)   |
+| `profile-migrate`, `budget-migrate` | none | `Exited (0)`  |
 
-A `pgdata` volume created before migrations were introduced already holds tables without a migration history; reset it once with `docker compose down -v`.
+Every port is published on loopback only. The stack has no TLS and `/metrics` needs no token, so nothing is reachable from the LAN. A real deployment would put a TLS reverse proxy in front of the services and keep `/metrics` internal.
+
+```bash
+docker compose ps -a           # states
+./scripts/smoke.sh             # end-to-end check of the running stack; stops postgres for a few seconds
+docker compose down            # stop; the data stays in the netly_pgdata volume
+docker compose down -v         # reset: also deletes the volume with all data
+```
+
+All containers share the `netly` network and reach each other by service name (`DB_HOST=postgres`). The images are multi-stage: dependencies are resolved in their own cached layer, and the runtime image is plain Ubuntu with the statically linked binary, running as the unprivileged user `netly` (uid 10001). Both servers are the production ones (`serve --env production` for Vapor; Hummingbird has no other mode).
 
 Once Spending Service is implemented, a `spending` container and a `netly_spending` database in the same PostgreSQL instance will be added.
+
+### Configuration and secrets
+
+Nothing environment-specific is built into the images: every setting comes from environment variables, and compose fills them from `.env`. [`.env.example`](.env.example) lists them all. `scripts/init-env.sh` copies it, generates `DB_PASSWORD` and `JWT_SECRET` with `openssl rand -hex 32`, sets mode 600, and refuses to overwrite an existing `.env`.
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `DB_PASSWORD` | none, required | PostgreSQL password |
+| `JWT_SECRET` | none, required, at least 32 bytes | HS256 key shared by both services |
+| `DB_USER` | `netly` | PostgreSQL user |
+| `LOG_LEVEL` | `info` | `trace` to `critical`; anything else stops start-up |
+| `SUMMARY_CACHE_TTL_SECONDS` | `60` | summary cache lifetime, `0` turns it off |
+
+Without `.env`, `docker compose` stops before doing anything and says which variable is missing. `.env` is git-ignored, and neither the repository nor `docker-compose.yml` holds a secret value.
+
+PostgreSQL stores the password in the volume when it first initializes it. If you have a `pgdata` volume from an earlier checkout (the password was `netly` then), either put the old value into `DB_PASSWORD` or reset the volume with `docker compose down -v`, which deletes the data.
 
 ### A single service
 
@@ -103,8 +138,8 @@ swift run
 Budget Service needs PostgreSQL, configured only through the `DB_*` environment variables:
 
 ```bash
-docker compose up -d postgres
-cp .env.example .env                  # once
+./scripts/init-env.sh                 # once
+docker compose up -d --wait postgres
 cd services/budget-service
 set -a && . ../../.env && set +a
 swift run App migrate                 # creates or updates the schema
@@ -206,14 +241,57 @@ curl "http://localhost:8082/api/v1/goals?status=active" -H "Authorization: Beare
 ### Health check
 
 ```bash
-curl http://localhost:8081/health
-curl http://localhost:8082/health
+curl -i http://localhost:8081/health
+curl -i http://localhost:8082/health
 ```
 
-Response:
+`/health` runs `SELECT 1` against the service's database with a 2 second limit:
+
+| Database | Status | Body (Budget Service) |
+| -------- | ------ | --------------------- |
+| answers | `200` | `{"checks":{"database":"up"},"service":"netly-budget","status":"ok"}` |
+| down, failing or slower than 2 s | `503` | `{"checks":{"database":"down"},"service":"netly-budget","status":"degraded"}` |
+
+The reason goes to the log as a warning, never into the response. Both the image's `HEALTHCHECK` and the compose healthcheck call this endpoint every 10 s with `curl -fsS`, so after 3 failures in a row `docker compose ps` shows the service as `unhealthy`, and `healthy` again once the database is back. To see it:
+
+```bash
+docker compose stop postgres
+curl -i http://localhost:8082/health     # 503 degraded
+docker compose ps                        # unhealthy after about 30 s
+docker compose start postgres
+```
+
+Compose does not restart a container for being unhealthy; `restart: unless-stopped` acts only when the process exits.
+
+### Observability
+
+**Logs.** Each service writes one JSON object per line to stdout: `time`, `level`, `service`, `message`, `requestId` for lines of a request, then the other fields as strings. Every request ends with a `request completed` line:
 
 ```json
-{ "status": "ok", "service": "netly-profile" }
+{"time":"2026-12-02T07:59:48.544Z","level":"info","service":"netly-budget","message":"summary cache miss","requestId":"demo-1","userId":"9895f2a1-f231-48eb-9028-7625ac79bdfb"}
+{"time":"2026-12-02T07:59:48.547Z","level":"info","service":"netly-budget","message":"request completed","requestId":"demo-1","durationMs":"6.608","method":"GET","path":"/api/v1/summary","status":"200"}
+```
+
+`LOG_LEVEL` sets the threshold. `path` is the route template, so record ids do not appear in it; status 500 and above is logged as `error`. While the database is down, Vapor's connection pool also logs its own connection errors.
+
+**Request id.** A client's `X-Request-ID` (1 to 64 printable ASCII characters) is kept, otherwise one is generated. It comes back in the `X-Request-ID` response header and is the `requestId` of every log line of that request, including the summary cache's lines in Budget Service. Budget Service does not call Profile Service yet, so the id is not propagated between services.
+
+**Metrics.** `GET /metrics` on each service, in the Prometheus text format, without a token:
+
+| Metric | Type | Labels |
+| ------ | ---- | ------ |
+| `http_requests_total` | counter | `method`, `route`, `status` |
+| `http_request_duration_seconds` | histogram | `method`, `route` |
+| `process_start_time_seconds` | gauge | none |
+| `summary_cache_events_total` (Budget) | counter | `event`: `hit`, `miss`, `store`, `expired`, `invalidated` |
+
+Route labels are templates (`/api/v1/goals/{id}` in Budget, `:id` style in Profile). The values live in the process and restart from zero with it. No Prometheus server is part of the stack.
+
+```bash
+# --no-log-prefix leaves pure JSON; -R with fromjson? skips any line that is not
+docker compose logs --no-log-prefix budget | jq -R 'fromjson? | select(.requestId == "demo-1")'
+docker compose logs --no-log-prefix budget profile | jq -R 'fromjson? | select(.level == "error" or .level == "warning")'
+curl -s localhost:8082/metrics | grep -E '^(http_requests_total|summary_cache_events_total)'
 ```
 
 ## Testing
@@ -225,7 +303,7 @@ One command runs both services' tests in the `swift:6.2-noble` image against Pos
 ./scripts/test.sh profile    # one service: profile or budget
 ```
 
-The script starts the compose `postgres` container, recreates the empty `netly_profile_test` and `netly_budget_test` databases, so every run starts from the same state and applies all migrations, runs `swift test --enable-code-coverage` and converts the result with `llvm-cov`. Reports land in `coverage/` (git-ignored): `coverage/<service>-service.txt` with per-file numbers and `coverage/<service>-service/index.html` to browse line by line.
+It needs the `.env` made by `scripts/init-env.sh`. The script starts the compose `postgres` container, recreates the empty `netly_profile_test` and `netly_budget_test` databases, so every run starts from the same state and applies all migrations, runs `swift test --enable-code-coverage` and converts the result with `llvm-cov`. Reports land in `coverage/` (git-ignored): `coverage/<service>-service.txt` with per-file numbers and `coverage/<service>-service/index.html` to browse line by line.
 
 Without Docker networking, `swift test` inside a service directory runs every test that needs no database; the database suites are skipped.
 
@@ -269,16 +347,38 @@ The business rules themselves (`Validator`, `MonthlyEquivalent`, the resource ru
 
 The API was checked against the OWASP API Security Top 10: parameterized queries, response fields, rate limiting, 401/403 on every protected route, object-level access and more. The checklist with evidence and the before/after record of the fix (rate limiting on `/auth/login` and `/auth/register`, `429` with `Retry-After`) is [`docs/security-checklist.md`](docs/security-checklist.md).
 
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. Two jobs run in order; a failing step stops everything after it:
+
+| Job | Steps |
+| --- | ----- |
+| `check` | install dependencies (`swift package resolve` for both services), lint (`swift format lint --strict`), create a throwaway `.env`, run `./scripts/test.sh` against PostgreSQL |
+| `docker` (starts only after `check` passed) | `docker compose build`, `docker compose up -d --wait`, `./scripts/smoke.sh`; prints the container state and logs on failure and always removes the stack |
+
+A failing test fails `check`, so the images are not built. CI creates its own `.env` with `scripts/init-env.sh`, so the repository needs no GitHub secrets.
+
+The lint settings are in [`.swift-format`](.swift-format): the swift-format defaults with 4 spaces and 160 columns. Two default rules are off (JSON cannot hold the reason, so it is here): `DontRepeatTypeInStaticProperties` would rename `APIError.internalError`, and `OnlyOneTrailingClosureArgument` rejects the way VaporTesting requests are written. To run the same lint locally:
+
+```bash
+docker run --rm -v "$PWD":/src:ro -w /src swift:6.2-noble swift format lint --strict --recursive \
+  services/profile-service/Sources services/profile-service/Tests services/budget-service/Sources services/budget-service/Tests
+```
+
+Replace `lint --strict` with `--in-place` (and mount without `:ro`) to apply the formatting.
+
 ## Repository Layout
 
 ```
 netly/
+├── .github/workflows/ci.yml     install, lint, test, image build and smoke test
 ├── docs/
 │   ├── api/
 │   │   ├── profile-service.openapi.yaml  Profile Service contract (OpenAPI 3.1)
 │   │   ├── budget-service.openapi.yaml   Budget Service contract (OpenAPI 3.1)
 │   │   └── budget-service.md             validation, error format, examples
 │   ├── async-scenario.md        summary cache: miss, hit, invalidation and database-down check
+│   ├── deploy-check.md          the containerized system checked from a clean start
 │   ├── auth-check.md            access by role, checked against the running services
 │   ├── security-checklist.md    OWASP API checks, the rate-limit fix before and after
 │   ├── requirements.md          business problem, user stories, decomposition
@@ -289,14 +389,17 @@ netly/
 │   └── architecture.png
 ├── scripts/
 │   ├── init-databases.sh        creates the additional databases in PostgreSQL
+│   ├── init-env.sh              creates .env with generated secrets
 │   ├── test.sh                  runs every test against the _test databases, writes coverage
+│   ├── smoke.sh                 end-to-end check of the running compose stack
 │   ├── dev-token.sh             issues a development JWT for Budget Service alone
 │   └── demo-auth.sh             register, log in and call both services
 ├── services/
 │   ├── profile-service/
 │   ├── budget-service/
 │   └── spending-service/        (planned)
-├── .env.example                 every environment variable with local defaults
-├── docker-compose.yml
+├── .env.example                 every environment variable; the secrets are empty
+├── .swift-format                lint settings
+├── docker-compose.yml           PostgreSQL, migrations and both services
 └── README.md
 ```
