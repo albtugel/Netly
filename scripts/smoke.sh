@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# End-to-end check of the running compose stack: health, authentication, budget CRUD, the summary cache,
+# End-to-end check of the running stack: health, authentication, budget CRUD, the summary cache,
 # request ids, metrics and a database outage. Stops at the first failure.
 #
-# Needs the stack up (scripts/init-env.sh once, then docker compose up -d --wait), curl, jq and openssl.
-# It stops the postgres container for a few seconds and starts it again, also when a check fails.
+# Needs the stack up (scripts/init-env.sh once, then scripts/stack.sh up), curl, jq and openssl.
+# It stops PostgreSQL for a few seconds and starts it again, also when a check fails.
 # Registers two new accounts per run and deletes the budget records it creates.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PROFILE=http://localhost:8081
-BUDGET=http://localhost:8082
+[ -f .env ] || {
+    echo "error: .env not found; run scripts/init-env.sh and scripts/stack.sh up first" >&2
+    exit 1
+}
+PROFILE_PORT=$(. ./.env && echo "${PROFILE_PORT:-8081}")
+BUDGET_PORT=$(. ./.env && echo "${BUDGET_PORT:-8082}")
+PROFILE=http://localhost:$PROFILE_PORT
+BUDGET=http://localhost:$BUDGET_PORT
+BUDGET_LOG=.run/logs/budget.log
 API=$BUDGET/api/v1
 RUN="$(date +%s)-$RANDOM"
 PASSWORD=$(openssl rand -hex 16)
@@ -18,8 +25,8 @@ FUTURE="$(($(date +%Y) + 2))-06-30"
 TMP=$(mktemp -d)
 POSTGRES_STOPPED=
 cleanup() {
-    if [ -n "$POSTGRES_STOPPED" ]; then docker compose start postgres; fi
-    rm -f "$TMP/body" "$TMP/headers" "$TMP/logs"
+    if [ -n "$POSTGRES_STOPPED" ]; then ./scripts/stack.sh db-start; fi
+    rm -f "$TMP/body" "$TMP/headers"
     rmdir "$TMP"
 }
 trap cleanup EXIT
@@ -142,16 +149,15 @@ expect_cache "summary with X-Request-ID" HIT
 pass "X-Request-ID is echoed"
 LOGGED=
 for _ in 1 2 3 4 5; do
-    docker compose logs --no-log-prefix budget >"$TMP/logs"
     if jq -R -e -n --arg id "$REQUEST_ID" '[inputs | fromjson? | select(.requestId == $id and .message == "request completed"
-        and .level == "info" and .status == "200" and .time and .durationMs)] | length == 1' "$TMP/logs" >/dev/null; then
+        and .level == "info" and .status == "200" and .time and .durationMs)] | length == 1' "$BUDGET_LOG" >/dev/null; then
         LOGGED=yes
         break
     fi
     sleep 1
 done
-[ -n "$LOGGED" ] || fail "no JSON 'request completed' line with requestId $REQUEST_ID in docker compose logs budget"
-pass "docker compose logs budget has the JSON access-log line with requestId $REQUEST_ID"
+[ -n "$LOGGED" ] || fail "no JSON 'request completed' line with requestId $REQUEST_ID in $BUDGET_LOG"
+pass "$BUDGET_LOG has the JSON access-log line with requestId $REQUEST_ID"
 
 echo "== Metrics"
 for url in $PROFILE $BUDGET; do
@@ -168,7 +174,7 @@ pass "Budget metrics count the summary cache events"
 echo "== Database outage"
 # User a's summary was cached seconds ago; user b has never asked for one.
 POSTGRES_STOPPED=yes
-docker compose stop postgres
+./scripts/stack.sh db-stop
 for url in $PROFILE $BUDGET; do
     request GET "$url/health"
     expect "database stopped: GET $url/health" 503 '.status == "degraded" and .checks.database == "down"'
@@ -178,7 +184,7 @@ expect_cache "database stopped: cached summary" HIT '.subscriptionsMonthly == 9.
 request GET $API/summary "$OTHER"
 expect "database stopped: uncached summary after ${SECONDS_TAKEN} s" 503 '.error.code == "service_unavailable"'
 
-docker compose start postgres
+./scripts/stack.sh db-start
 POSTGRES_STOPPED=
 for url in $PROFILE $BUDGET; do
     for _ in $(seq 1 60); do

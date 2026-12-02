@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 if [ -e .env ]; then
     echo ".env already exists and is left as it is; move it away first to generate a new one" >&2
-    echo "(an existing pgdata volume keeps the DB_PASSWORD it was created with)" >&2
+    echo "(an existing .run/pgdata keeps the DB_PASSWORD it was created with; scripts/stack.sh reset --yes deletes it)" >&2
     exit 1
 fi
 

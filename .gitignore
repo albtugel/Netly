@@ -6,8 +6,9 @@ xcuserdata/
 .env
 .env.*
 !.env.example
-coverage/
 .deploy-evidence/
 *.docx
 *.pptx
 *.pdf
+.run/
+coverage/
