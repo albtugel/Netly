@@ -2,8 +2,8 @@
 
 A protocol of the final check for work 7 (packaging, deployment, observability). The whole system was started on a clean machine state with two scripts and then exercised. Everything below is real output of one run on 2026-12-02; secrets are never shown, long outputs are trimmed (marked `...`) and the JSON log lines are shortened to the fields that matter.
 
-CI run (green, on this commit): `CI-RUN-URL-TO-BE-FILLED-BY-THE-LEAD`
-Test counts of that run: `TEST-COUNTS-TO-BE-FILLED-FROM-THE-CI-LOG`
+CI run (green, on commit `a13d23c`, the last code change; later commits touch documentation only): <https://github.com/albtugel/Netly/actions/runs/46843364765>
+Test counts of that run: Profile Service 58 tests in 9 suites, Budget Service 112 tests in 18 suites, all passed (the job took 15 min 15 s: install 40 s, tests 5 min 34 s, release build 8 min 16 s, deploy check 12 s).
 
 ## How this differs from the literal assignment
 
@@ -92,7 +92,7 @@ Each row is one requirement of the assignment ("Как делать" or "Рез�
 | ----------- | ------------- | -------- |
 | On every change: install dependencies -> lint -> tests -> build | `.github/workflows/ci.yml`, trigger `push` and `pull_request`, one job on `ubuntu-24.04` with the steps in this order: Install dependencies, Lint (`swift format lint --strict`), Test (`./scripts/test.sh`), Build (`./scripts/build.sh`), then Deploy check (`stack.sh up` and `smoke.sh`). A failing step stops the job. Equivalent: the last stage builds the binaries instead of a Docker image. | `ci.yml`, `lint-ok.txt` (the lint step passes locally) |
 | Status shown in the README | The badge at the top of the README links to the workflow. | `README.md` |
-| Result: a green run on the current code | CI-RUN-URL-TO-BE-FILLED-BY-THE-LEAD. The tests were not run locally for this protocol: CI runs them. | CI log |
+| Result: a green run on the current code | <https://github.com/albtugel/Netly/actions/runs/46843364765>: install dependencies, lint, tests (58 + 112), build and deploy check all passed. The tests were not run locally for this protocol: CI runs them. | CI log |
 
 ### 8. Final check
 
