@@ -112,6 +112,8 @@ final class Flag: @unchecked Sendable {
     @Test func defaultsToPortAndCacheTTL() throws {
         let configuration = try AppConfiguration.fromEnvironment(Self.environment)
         #expect(configuration.port == 8082)
+        #expect(configuration.hostname == "127.0.0.1")
+        #expect(try AppConfiguration.fromEnvironment(Self.environment.merging(["HOST": "0.0.0.0"]) { $1 }).hostname == "0.0.0.0")
         #expect(configuration.jwtSecret == TestSupport.secret)
         #expect(configuration.summaryCacheTTL == 60)
     }

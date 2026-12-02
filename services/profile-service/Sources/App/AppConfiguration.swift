@@ -7,6 +7,8 @@ struct AppConfiguration: Sendable {
     static let minimumJWTSecretLength = 32
     static let requiredDatabaseVariables = ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"]
 
+    /// The address the HTTP server binds to: `HOST`, loopback by default (there is no TLS and `/metrics` needs no token).
+    var hostname: String
     var port: Int
     var jwtSecret: String
     var database: SQLPostgresConfiguration
@@ -15,7 +17,7 @@ struct AppConfiguration: Sendable {
         let description: String
     }
 
-    /// Reads `PORT`, `JWT_SECRET` and the `DB_*` variables, the same names Budget Service uses.
+    /// Reads `HOST`, `PORT`, `JWT_SECRET` and the `DB_*` variables, the same names Budget Service uses.
     static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment) throws -> AppConfiguration {
         let missing = requiredDatabaseVariables.filter { environment[$0]?.isEmpty ?? true }
         guard missing.isEmpty else {
@@ -38,6 +40,7 @@ struct AppConfiguration: Sendable {
         }
 
         return AppConfiguration(
+            hostname: environment["HOST"].flatMap { $0.isEmpty ? nil : $0 } ?? "127.0.0.1",
             port: environment["PORT"].flatMap(Int.init) ?? 8081,
             jwtSecret: jwtSecret,
             database: SQLPostgresConfiguration(

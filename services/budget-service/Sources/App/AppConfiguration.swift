@@ -5,6 +5,7 @@ struct AppConfiguration: Sendable {
     /// HS256 needs a key at least as long as its 32-byte digest.
     static let minimumJWTSecretLength = 32
 
+    /// The address the HTTP server binds to: `HOST`, loopback by default (there is no TLS and `/metrics` needs no token).
     var hostname: String
     var port: Int
     var jwtSecret: String
@@ -18,7 +19,7 @@ struct AppConfiguration: Sendable {
 
     static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment) throws -> AppConfiguration {
         let configuration = AppConfiguration(
-            hostname: "0.0.0.0",
+            hostname: environment["HOST"].flatMap { $0.isEmpty ? nil : $0 } ?? "127.0.0.1",
             port: environment["PORT"].flatMap(Int.init) ?? 8082,
             jwtSecret: environment["JWT_SECRET"] ?? "",
             database: try .fromEnvironment(environment),

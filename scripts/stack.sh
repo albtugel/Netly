@@ -32,10 +32,11 @@ load_env() {
     [ -n "${DB_PASSWORD:-}" ] || die "DB_PASSWORD is empty in .env; run scripts/init-env.sh (it will not overwrite .env: move the old file away first)"
     [ -n "${JWT_SECRET:-}" ] || die "JWT_SECRET is empty in .env; run scripts/init-env.sh (it will not overwrite .env: move the old file away first)"
     DB_USER=${DB_USER:-netly}
+    HOST=${HOST:-127.0.0.1} # the address the services bind to; loopback unless .env says otherwise
     DB_PORT=${DB_PORT:-5440}
     PROFILE_PORT=${PROFILE_PORT:-8081}
     BUDGET_PORT=${BUDGET_PORT:-8082}
-    export DB_USER DB_PORT
+    export DB_USER DB_PORT HOST
     # PostgreSQL (and its initdb) refuse to start under an unset or invalid locale on macOS ("postmaster became multithreaded").
     if [ "$(uname)" = Darwin ]; then export LC_ALL=en_US.UTF-8; else export LC_ALL=C.UTF-8; fi
     mkdir -p "$RUN_DIR/bin" "$RUN_DIR/logs" "$RUN_DIR/pids"

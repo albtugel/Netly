@@ -109,7 +109,7 @@ Requires Swift 6.2 or newer (Budget Service depends on Hummingbird 2, which need
 
 `up` twice is harmless: what is running is left alone. `.run/` is git-ignored and survives `down`, as the named volume did before. The services find the database and each other through the addresses in `.env` (`DB_HOST`, `DB_PORT`, `PROFILE_SERVICE_URL`), never through anything written in the code. "By service name" is therefore replaced by configured host names: with one host, they are all `localhost`.
 
-The services listen on all interfaces of the host (the address is fixed in the code), while PostgreSQL listens on loopback only. The system has no TLS and `/metrics` needs no token, so run it on a trusted machine or behind a firewall. A real deployment would put a TLS reverse proxy in front of the services and keep `/metrics` internal.
+Both services and PostgreSQL listen on loopback (`127.0.0.1`) only: the services bind to `HOST`, which is `127.0.0.1` by default. The system has no TLS and `/metrics` needs no token, so bind to another address only behind a TLS reverse proxy that keeps `/metrics` internal.
 
 Once Spending Service is implemented, a third process and a `netly_spending` database in the same PostgreSQL cluster will be added.
 
@@ -122,6 +122,7 @@ Nothing environment-specific is compiled into the binaries: every setting comes 
 | `DB_PASSWORD` | none, required | PostgreSQL password |
 | `JWT_SECRET` | none, required, at least 32 bytes | HS256 key shared by both services |
 | `DB_USER` | `netly` | PostgreSQL user |
+| `HOST` | `127.0.0.1` | address both services bind to (loopback only; see above) |
 | `DB_HOST`, `DB_PORT` | `localhost`, `5440` | where the services find PostgreSQL, and the port the cluster listens on |
 | `PROFILE_PORT`, `BUDGET_PORT` | `8081`, `8082` | HTTP ports of the services |
 | `PROFILE_SERVICE_URL` | `http://localhost:8081` | where Budget Service finds Profile Service (reserved, not read yet) |

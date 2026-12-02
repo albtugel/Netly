@@ -13,7 +13,7 @@ func configure(
     databaseProbe: DatabaseProbe? = nil,
     healthTimeout: Duration = HealthResponse.defaultDatabaseTimeout
 ) async throws {
-    app.http.server.configuration.hostname = "0.0.0.0"
+    app.http.server.configuration.hostname = configuration.hostname
     app.http.server.configuration.port = configuration.port
 
     app.databases.use(.postgres(configuration: configuration.database), as: .psql)

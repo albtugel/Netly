@@ -173,6 +173,10 @@ import VaporTesting
     @Test func defaultsToPort8081() throws {
         let configuration = try AppConfiguration.fromEnvironment(Self.databaseSettings.merging(["JWT_SECRET": TestSupport.secret]) { $1 })
         #expect(configuration.port == 8081)
+        #expect(configuration.hostname == "127.0.0.1")
+        let overridden = try AppConfiguration.fromEnvironment(
+            Self.databaseSettings.merging(["JWT_SECRET": TestSupport.secret, "HOST": "0.0.0.0"]) { $1 })
+        #expect(overridden.hostname == "0.0.0.0")
         #expect(configuration.jwtSecret == TestSupport.secret)
     }
 
