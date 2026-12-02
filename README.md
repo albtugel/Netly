@@ -364,7 +364,7 @@ The API was checked against the OWASP API Security Top 10: parameterized queries
 | Build | `./scripts/build.sh`: the release binaries of both services |
 | Deploy check | `./scripts/stack.sh up` then `./scripts/smoke.sh`; the logs are printed on failure and `stack.sh down` always runs |
 
-Before them, the job checks out the code, sets up Swift 6.4 (`swift-actions/setup-swift`) and makes sure the PostgreSQL binaries are there; it creates its own `.env` with `scripts/init-env.sh`, so the repository needs no GitHub secrets.
+Before them, the job checks out the code, installs the Swift 6.4.3 toolchain from swift.org and makes sure the PostgreSQL binaries are there; it creates its own `.env` with `scripts/init-env.sh`, so the repository needs no GitHub secrets.
 
 The lint settings are in [`.swift-format`](.swift-format): the swift-format defaults with 4 spaces and 160 columns. Two default rules are off (JSON cannot hold the reason, so it is here): `DontRepeatTypeInStaticProperties` would rename `APIError.internalError`, and `OnlyOneTrailingClosureArgument` rejects the way VaporTesting requests are written. To run the same lint locally:
 
