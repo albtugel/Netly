@@ -87,6 +87,7 @@ Requires Swift 6.4 or newer (current releases of the dependencies, such as swift
 ./scripts/init-env.sh          # once: creates .env with generated secrets
 ./scripts/stack.sh up          # builds if needed, starts PostgreSQL, migrates, starts both services
 ./scripts/stack.sh status      # running or not, and the /health answer of each service
+./scripts/seed.sh              # demo data: demo.user@netly.kz (user, 20 goals) and demo.admin@netly.kz (admin); made up
 ./scripts/smoke.sh             # end-to-end check of the running stack; stops PostgreSQL for a few seconds
 ./scripts/stack.sh down        # stop both services, then PostgreSQL; the data stays in .run/pgdata
 ./scripts/stack.sh reset --yes # also deletes the database cluster .run/pgdata and all data
@@ -406,6 +407,7 @@ netly/
 │   ├── stack.sh                 up/down/status/db-start/db-stop/reset: PostgreSQL, migrations, both services
 │   ├── test.sh                  runs every test against the _test databases
 │   ├── smoke.sh                 end-to-end check of the running stack
+│   ├── seed.sh                  demo accounts and records for the defence
 │   ├── dev-token.sh             issues a development JWT for Budget Service alone
 │   └── demo-auth.sh             register, log in and call both services
 ├── services/
