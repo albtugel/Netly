@@ -29,7 +29,20 @@ for service in $SERVICES; do
     PGPASSWORD="$DB_PASSWORD" createdb -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" "$database"
 done
 
+mkdir -p coverage
 for service in $SERVICES; do
     echo "== $service-service"
-    (cd "services/$service-service" && DB_NAME="netly_${service}_test" swift test)
+    (cd "services/$service-service" && DB_NAME="netly_${service}_test" swift test --enable-code-coverage)
+    # Coverage of the service's own Sources/ (not tests, not dependencies), from the JSON swift test writes:
+    # one line per file, then the totals. Same on macOS and Linux, wherever the build system puts the binaries.
+    json=$(cd "services/$service-service" && swift test --show-codecov-path)
+    jq -r '
+        def pct($c; $n): if $n == 0 then "-" else "\(($c * 1000 / $n | round) / 10)%" end;
+        [.data[0].files[] | select((.filename | test("/Sources/")) and (.filename | test("/\\.build/") | not))] as $files
+        | ($files[] | "\(.filename | sub(".*/Sources/"; "Sources/"))  lines \(pct(.summary.lines.covered; .summary.lines.count))"),
+          (["lines", "functions", "regions"][] as $k
+           | ($files | map(.summary[$k].covered) | add) as $c | ($files | map(.summary[$k].count) | add) as $n
+           | "TOTAL \($k): \(pct($c; $n)) (\($c) of \($n))")
+    ' "$json" | tee "coverage/$service-service.txt" | grep '^TOTAL'
 done
+echo "Coverage per file: coverage/<service>-service.txt"

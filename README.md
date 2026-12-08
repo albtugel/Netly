@@ -312,7 +312,7 @@ One command runs both services' tests against PostgreSQL:
 ./scripts/test.sh profile    # one service: profile or budget
 ```
 
-It needs the `.env` made by `scripts/init-env.sh` and the PostgreSQL binaries. The script starts the project's PostgreSQL (`stack.sh db-start`) if it is not running, recreates the empty `netly_profile_test` and `netly_budget_test` databases, so every run starts from the same state and applies all migrations, and runs `swift test` in each service. A failing test makes the script, and so the CI step, exit non-zero. The tests are also what CI runs on every push.
+It needs the `.env` made by `scripts/init-env.sh` and the PostgreSQL binaries. The script starts the project's PostgreSQL (`stack.sh db-start`) if it is not running, recreates the empty `netly_profile_test` and `netly_budget_test` databases, so every run starts from the same state and applies all migrations, and runs `swift test` in each service with coverage on (see [Coverage](#coverage)). A failing test makes the script, and so the CI step, exit non-zero. The tests are also what CI runs on every push.
 
 Without the database variables, `swift test` inside a service directory runs every test that needs no database; the database suites are skipped.
 
@@ -339,18 +339,20 @@ Unit tests cover the business rules: email normalization and format, the 15-minu
 
 ### Coverage
 
-Measured in PR5 (the coverage report was produced by an earlier version of `scripts/test.sh` and is not part of the deployment work), database suites included. Profile Service on 2026-11-10 (31 tests); Budget Service on 2026-11-18 with `./scripts/test.sh budget` after the summary cache was added (86 tests, all passing):
+`scripts/test.sh` measures it on every run, CI included: `swift test --enable-code-coverage`, then the coverage of each service's own `Sources/` (not tests, not dependencies) from the JSON that `swift test --show-codecov-path` names, one line per file and the totals, in `coverage/<service>-service.txt` (git-ignored). Measured on 2026-12-08 at the 172 tests (59 + 113), database suites included:
 
 | Service | Lines | Functions | Regions |
 | ------- | ----- | --------- | ------- |
-| Profile Service | 87.9% (385 of 438) | 83.5% | 78.4% |
-| Budget Service | 92.7% (1418 of 1530) | 90.3% | 86.5% |
+| Profile Service | 92.1% (738 of 801) | 88.1% | 84.6% |
+| Budget Service | 93.2% (1714 of 1840) | 90.7% | 87.2% |
+
+In PR5 (2026-11-10 and 2026-11-18, 31 and 86 tests) it was 87.9% and 92.7% of lines.
 
 Where coverage is low, and why:
 
 - **Entry points: 0%.** `Entrypoint.swift` (Profile) and `App.swift` (Budget) parse the command line and start the server; tests build the application directly. They are exercised every time `scripts/stack.sh up` starts the services.
 - **`MakeAdminCommand.swift`: 0%.** The console command that grants `admin` is checked by hand (`docs/auth-check.md`); the role check it enables is tested through `adminListsUsersAfterPromotion`.
-- **`CreateUsers.swift`: 83%.** The migration is applied to the freshly created test database, but its `revert` is never called; Budget Service, by contrast, tests its migration rollback (`rollbackRevertsOnlyTheNewestMigration`).
+- **`CreateUsers.swift`: 85%.** The migration is applied to the freshly created test database, but its `revert` is never called; Budget Service, by contrast, tests its migration rollback (`rollbackRevertsOnlyTheNewestMigration`).
 - **`GoalContributionRepository.swift`: 79%.** The database test covers the two-step transaction and its rollback, but not listing contributions from PostgreSQL; that endpoint is tested only against the in-memory repository. A database test for `GET /goals/{id}/contributions` is the next one to add.
 - **Error middleware: 87-89%.** The remaining lines map framework errors the API never produces in tests (for example an unexpected `AbortError` status).
 
