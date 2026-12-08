@@ -303,7 +303,7 @@ components:
             code:
               type: string
               description: Machine-readable error code
-              enum: [malformed_json, unauthorized, forbidden, not_found, conflict, validation_failed, internal_error]
+              enum: [malformed_json, unauthorized, forbidden, not_found, conflict, too_many_requests, validation_failed, internal_error]
             message: { type: string, description: Human-readable explanation }
             details:
               type: array
