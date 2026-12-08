@@ -4,6 +4,12 @@ import Logging
 /// Asks the database a trivial question; throws when it cannot answer.
 typealias DatabaseProbe = @Sendable () async throws -> Void
 
+/// `GET /`: names the service without touching the database, so a client can tell it reached the right process.
+struct ServiceInfo: ResponseCodable {
+    let service: String
+    let health: String
+}
+
 /// `GET /health`: `200` with `"database": "up"`, or `503` with `"status": "degraded"` and `"database": "down"`.
 struct HealthResponse: ResponseCodable {
     struct Checks: Codable, Equatable, Sendable {

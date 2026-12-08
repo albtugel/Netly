@@ -32,6 +32,28 @@ tags:
     description: Health check with a database probe, and metrics.
 
 paths:
+  /:
+    get:
+      tags: [Health]
+      summary: Service name
+      description: Names the service without touching the database, so a client can tell it reached the right process. Public.
+      operationId: getRoot
+      security: []
+      responses:
+        "200":
+          description: The service is running
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, health]
+                properties:
+                  service: { type: string }
+                  health: { type: string, description: Path of the health check }
+              example: { service: netly-budget, health: /health }
+
   /health:
     get:
       tags: [Health]

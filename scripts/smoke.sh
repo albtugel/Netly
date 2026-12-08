@@ -66,6 +66,8 @@ field() { jq -r "$1" "$TMP/body"; }
 
 echo "== Health"
 for url in $PROFILE $BUDGET; do
+    request GET "$url/"
+    expect "GET $url/" 200 '.service | startswith("netly-")'
     request GET "$url/health"
     expect "GET $url/health" 200 '.status == "ok" and .checks.database == "up"'
 done

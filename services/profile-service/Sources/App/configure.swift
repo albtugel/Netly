@@ -48,6 +48,7 @@ func configure(
 }
 
 func routes(_ app: Application, metrics: MetricsRegistry, databaseProbe: @escaping DatabaseProbe, healthTimeout: Duration) throws {
+    app.get { _ in ServiceInfo(service: serviceName, health: "/health") }
     app.get("health") { request async throws -> Response in
         let result = await HealthResponse.check(service: serviceName, probe: databaseProbe, timeout: healthTimeout, logger: request.logger)
         return try await result.body.encodeResponse(status: result.isUp ? .ok : .serviceUnavailable, for: request)

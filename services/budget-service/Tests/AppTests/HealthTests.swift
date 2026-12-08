@@ -14,6 +14,17 @@ import Testing
         Application(router: buildRouter(keys: await TestSupport.keys(), repositories: .inMemory(), databaseProbe: probe, healthTimeout: timeout))
     }
 
+    @Test func rootNamesTheServiceEvenWhenTheDatabaseIsDown() async throws {
+        try await application(probe: { throw DatabaseDown() }).test(.router) { client in
+            try await client.execute(uri: "/", method: .get) { response in
+                #expect(response.status == .ok)
+                let body = try JSONDecoder().decode(ServiceInfo.self, from: response.body)
+                #expect(body.service == "netly-budget")
+                #expect(body.health == "/health")
+            }
+        }
+    }
+
     @Test func healthReturnsOkWhenTheDatabaseAnswers() async throws {
         try await application().test(.router) { client in
             try await client.execute(uri: "/health", method: .get) { response in

@@ -164,7 +164,7 @@ Check the OpenAPI contract with [Redocly CLI](https://redocly.com/docs/cli/):
 npx @redocly/cli lint docs/api/budget-service.openapi.yaml docs/api/profile-service.openapi.yaml
 ```
 
-The contract is valid. The three remaining warnings are expected: no license, a `localhost` server URL, and no `4xx` response on `/health`.
+The contract is valid. The remaining warnings, the same five in each file, are expected: no license, a `localhost` server URL, and no `4xx` response on the public `/`, `/health` and `/metrics`.
 
 ### Database
 
@@ -247,6 +247,7 @@ curl "http://localhost:8082/api/v1/goals?status=active" -H "Authorization: Beare
 ### Health check
 
 ```bash
+curl -i http://localhost:8081/          # {"health":"/health","service":"netly-profile"}, never touches the database
 curl -i http://localhost:8081/health
 curl -i http://localhost:8082/health
 ```
@@ -316,8 +317,8 @@ Without the database variables, `swift test` inside a service directory runs eve
 
 | Service | Tests |
 | ------- | ----- |
-| Profile Service | 58 |
-| Budget Service | 112 |
+| Profile Service | 59 |
+| Budget Service | 113 |
 
 The counts include the tests added for the health check, the JSON logs, the request id, the metrics and the configuration (`HOST`, `JWT_SECRET`, `LOG_LEVEL`); the CI log of every run shows them. The three kinds below are as they were counted in PR5.
 

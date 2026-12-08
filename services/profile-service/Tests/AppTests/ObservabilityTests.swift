@@ -47,6 +47,17 @@ final class Flag: @unchecked Sendable {
         let description = "connection refused by db.internal.example:5432"
     }
 
+    @Test func rootNamesTheService() async throws {
+        try await TestSupport.withApp { app in
+            try await app.testing().test(.GET, "/") { response in
+                #expect(response.status == .ok)
+                let body = try response.content.decode(ServiceInfo.self)
+                #expect(body.service == "netly-profile")
+                #expect(body.health == "/health")
+            }
+        }
+    }
+
     @Test func healthReturnsOkWhenTheDatabaseAnswers() async throws {
         try await TestSupport.withApp { app in
             try await app.testing().test(.GET, "health") { response in

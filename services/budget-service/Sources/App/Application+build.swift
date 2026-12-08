@@ -56,6 +56,7 @@ func buildRouter(
     router.add(middleware: RequestObservabilityMiddleware(metrics: metrics))
     router.add(middleware: APIErrorMiddleware())
 
+    router.get { _, _ in ServiceInfo(service: serviceName, health: "/health") }
     router.get("health") { _, context in
         await HealthResponse.check(service: serviceName, probe: databaseProbe, timeout: healthTimeout, logger: context.logger)
     }
