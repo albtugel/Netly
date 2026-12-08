@@ -5,7 +5,8 @@
 #   scripts/stack.sh down       stop the services, then PostgreSQL (the data stays in .run/pgdata)
 #   scripts/stack.sh status     running or not, plus the /health answer of each service; non-zero if anything is down
 #   scripts/stack.sh db-stop    stop only PostgreSQL (to see /health turn 503)
-#   scripts/stack.sh db-start   start only PostgreSQL (first run: creates the cluster, the role and the databases)
+#   scripts/stack.sh db-start   start only PostgreSQL (first run: creates the cluster, the role and the databases);
+#                               running services are waited for until /health is 200 again
 #   scripts/stack.sh reset --yes  stop everything and delete the database cluster (.run/pgdata)
 #
 # Settings come from .env (scripts/init-env.sh creates it). Everything runs as the current user, files go to .run/.
@@ -154,6 +155,18 @@ start_service() {
     echo "$name is healthy (pid $(service_pid "$name"))"
 }
 
+# After db-start a running service may answer 503 for a while: its connection pool waits between reconnection attempts,
+# longer the longer the database was down (Budget Service: about 9 s after a one-minute outage; not configurable).
+await_recovery() { # NAME PORT
+    service_pid "$1" >/dev/null || return 0
+    local started=$SECONDS
+    until curl -fsS --max-time 3 -o /dev/null "$(service_url "$1" "$2")" 2>/dev/null; do
+        [ $((SECONDS - started)) -lt 60 ] || die "$1 is still degraded 60 s after PostgreSQL started"
+        sleep 1
+    done
+    echo "$1: /health 200 again after $((SECONDS - started)) s"
+}
+
 stop_service() { # NAME: SIGTERM, then wait up to 30 s for a graceful exit
     local name=$1 pid i=0
     if ! pid=$(service_pid "$name"); then
@@ -233,6 +246,8 @@ status) cmd_status ;;
 db-start)
     load_env
     db_start
+    await_recovery profile "$PROFILE_PORT"
+    await_recovery budget "$BUDGET_PORT"
     ;;
 db-stop)
     load_env

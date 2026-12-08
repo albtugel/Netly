@@ -266,9 +266,11 @@ The reason goes to the log as a warning, never into the response. `scripts/stack
 ./scripts/stack.sh db-stop
 curl -i http://localhost:8082/health     # 503 degraded
 ./scripts/stack.sh status                # PostgreSQL NOT running, both services degraded, exit code 1
-./scripts/stack.sh db-start
+./scripts/stack.sh db-start                # waits until both services answer 200 again and says after how long
 curl -i http://localhost:8082/health     # 200 ok again
 ```
+
+Profile Service is back at once. Budget Service needs a few seconds, longer the longer the database was down (8-9 s after a one-minute outage, measured on 2026-12-08): PostgresNIO's connection pool waits between reconnection attempts, and `PostgresClient` has no setting for that pause. Until it reconnects, `/health` answers `503` and a summary cache miss can answer `503` after its 5 s limit, which is why `db-start` waits for the services.
 
 ### Observability
 
