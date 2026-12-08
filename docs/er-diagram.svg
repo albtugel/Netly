@@ -1,0 +1,245 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1331 1158" width="1331" height="1158" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="18">
+<!-- Generated from the mermaid erDiagram in docs/database.md; rsvg-convert docs/er-diagram.svg -o docs/er-diagram.png -->
+<rect width="1331" height="1158" fill="#ffffff"/>
+<rect x="30.0" y="400" width="409.5" height="306" fill="#EFFBF8" stroke="#1FAF95" stroke-width="2"/>
+<text x="234.8" y="423.0" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">subscriptions</text>
+<line x1="30.0" y1="434" x2="439.5" y2="434" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="457.0" font-weight="bold">id</text>
+<line x1="231.6" y1="434" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="457.0">uuid</text>
+<line x1="378.9" y1="434" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="457.0">PK</text>
+<line x1="30.0" y1="468" x2="439.5" y2="468" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="491.0">user_id</text>
+<line x1="231.6" y1="468" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="491.0">uuid</text>
+<line x1="378.9" y1="468" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="491.0"></text>
+<line x1="30.0" y1="502" x2="439.5" y2="502" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="525.0">name</text>
+<line x1="231.6" y1="502" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="525.0">text</text>
+<line x1="378.9" y1="502" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="525.0">UK</text>
+<line x1="30.0" y1="536" x2="439.5" y2="536" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="559.0">price</text>
+<line x1="231.6" y1="536" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="559.0">numeric</text>
+<line x1="378.9" y1="536" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="559.0"></text>
+<line x1="30.0" y1="570" x2="439.5" y2="570" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="593.0">billing_cycle</text>
+<line x1="231.6" y1="570" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="593.0">text</text>
+<line x1="378.9" y1="570" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="593.0"></text>
+<line x1="30.0" y1="604" x2="439.5" y2="604" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="627.0">next_charge_date</text>
+<line x1="231.6" y1="604" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="627.0">date</text>
+<line x1="378.9" y1="604" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="627.0"></text>
+<line x1="30.0" y1="638" x2="439.5" y2="638" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="661.0">created_at</text>
+<line x1="231.6" y1="638" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="661.0">timestamptz</text>
+<line x1="378.9" y1="638" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="661.0"></text>
+<line x1="30.0" y1="672" x2="439.5" y2="672" stroke="#1FAF95" stroke-width="1"/>
+<text x="44.0" y="695.0">updated_at</text>
+<line x1="231.6" y1="672" x2="231.6" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="245.6" y="695.0">timestamptz</text>
+<line x1="378.9" y1="672" x2="378.9" y2="706" stroke="#1FAF95" stroke-width="1"/>
+<text x="392.9" y="695.0"></text>
+<rect x="509.5" y="400" width="344.4" height="272" fill="#FFF4EA" stroke="#E5812E" stroke-width="2"/>
+<text x="681.7" y="423.0" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">debts</text>
+<line x1="509.5" y1="434" x2="853.9" y2="434" stroke="#E5812E" stroke-width="1"/>
+<text x="523.5" y="457.0" font-weight="bold">id</text>
+<line x1="646.0" y1="434" x2="646.0" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="660.0" y="457.0">uuid</text>
+<line x1="793.4" y1="434" x2="793.4" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="807.4" y="457.0">PK</text>
+<line x1="509.5" y1="468" x2="853.9" y2="468" stroke="#E5812E" stroke-width="1"/>
+<text x="523.5" y="491.0">user_id</text>
+<line x1="646.0" y1="468" x2="646.0" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="660.0" y="491.0">uuid</text>
+<line x1="793.4" y1="468" x2="793.4" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="807.4" y="491.0"></text>
+<line x1="509.5" y1="502" x2="853.9" y2="502" stroke="#E5812E" stroke-width="1"/>
+<text x="523.5" y="525.0">creditor</text>
+<line x1="646.0" y1="502" x2="646.0" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="660.0" y="525.0">text</text>
+<line x1="793.4" y1="502" x2="793.4" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="807.4" y="525.0"></text>
+<line x1="509.5" y1="536" x2="853.9" y2="536" stroke="#E5812E" stroke-width="1"/>
+<text x="523.5" y="559.0">amount</text>
+<line x1="646.0" y1="536" x2="646.0" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="660.0" y="559.0">numeric</text>
+<line x1="793.4" y1="536" x2="793.4" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="807.4" y="559.0"></text>
+<line x1="509.5" y1="570" x2="853.9" y2="570" stroke="#E5812E" stroke-width="1"/>
+<text x="523.5" y="593.0">due_date</text>
+<line x1="646.0" y1="570" x2="646.0" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="660.0" y="593.0">date</text>
+<line x1="793.4" y1="570" x2="793.4" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="807.4" y="593.0"></text>
+<line x1="509.5" y1="604" x2="853.9" y2="604" stroke="#E5812E" stroke-width="1"/>
+<text x="523.5" y="627.0">created_at</text>
+<line x1="646.0" y1="604" x2="646.0" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="660.0" y="627.0">timestamptz</text>
+<line x1="793.4" y1="604" x2="793.4" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="807.4" y="627.0"></text>
+<line x1="509.5" y1="638" x2="853.9" y2="638" stroke="#E5812E" stroke-width="1"/>
+<text x="523.5" y="661.0">updated_at</text>
+<line x1="646.0" y1="638" x2="646.0" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="660.0" y="661.0">timestamptz</text>
+<line x1="793.4" y1="638" x2="793.4" y2="672" stroke="#E5812E" stroke-width="1"/>
+<text x="807.4" y="661.0"></text>
+<rect x="923.9" y="400" width="376.9" height="374" fill="#EEFAFD" stroke="#1FB3D1" stroke-width="2"/>
+<text x="1112.4" y="423.0" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">goals</text>
+<line x1="923.9" y1="434" x2="1300.8" y2="434" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="457.0" font-weight="bold">id</text>
+<line x1="1093.0" y1="434" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="457.0">uuid</text>
+<line x1="1240.3" y1="434" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="457.0">PK</text>
+<line x1="923.9" y1="468" x2="1300.8" y2="468" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="491.0">user_id</text>
+<line x1="1093.0" y1="468" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="491.0">uuid</text>
+<line x1="1240.3" y1="468" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="491.0"></text>
+<line x1="923.9" y1="502" x2="1300.8" y2="502" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="525.0">name</text>
+<line x1="1093.0" y1="502" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="525.0">text</text>
+<line x1="1240.3" y1="502" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="525.0"></text>
+<line x1="923.9" y1="536" x2="1300.8" y2="536" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="559.0">target_amount</text>
+<line x1="1093.0" y1="536" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="559.0">numeric</text>
+<line x1="1240.3" y1="536" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="559.0"></text>
+<line x1="923.9" y1="570" x2="1300.8" y2="570" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="593.0">saved_amount</text>
+<line x1="1093.0" y1="570" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="593.0">numeric</text>
+<line x1="1240.3" y1="570" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="593.0"></text>
+<line x1="923.9" y1="604" x2="1300.8" y2="604" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="627.0">target_date</text>
+<line x1="1093.0" y1="604" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="627.0">date</text>
+<line x1="1240.3" y1="604" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="627.0"></text>
+<line x1="923.9" y1="638" x2="1300.8" y2="638" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="661.0">priority</text>
+<line x1="1093.0" y1="638" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="661.0">integer</text>
+<line x1="1240.3" y1="638" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="661.0"></text>
+<line x1="923.9" y1="672" x2="1300.8" y2="672" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="695.0">status</text>
+<line x1="1093.0" y1="672" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="695.0">text</text>
+<line x1="1240.3" y1="672" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="695.0"></text>
+<line x1="923.9" y1="706" x2="1300.8" y2="706" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="729.0">created_at</text>
+<line x1="1093.0" y1="706" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="729.0">timestamptz</text>
+<line x1="1240.3" y1="706" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="729.0"></text>
+<line x1="923.9" y1="740" x2="1300.8" y2="740" stroke="#1FB3D1" stroke-width="1"/>
+<text x="937.9" y="763.0">updated_at</text>
+<line x1="1093.0" y1="740" x2="1093.0" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1107.0" y="763.0">timestamptz</text>
+<line x1="1240.3" y1="740" x2="1240.3" y2="774" stroke="#1FB3D1" stroke-width="1"/>
+<text x="1254.3" y="763.0"></text>
+<rect x="406.5" y="30" width="517.9" height="204" fill="#FDF0FD" stroke="#C04BC4" stroke-width="2"/>
+<text x="665.4" y="53.0" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">users — Profile Service, база netly_profile</text>
+<line x1="406.5" y1="64" x2="924.4" y2="64" stroke="#C04BC4" stroke-width="1"/>
+<text x="420.5" y="87.0" font-weight="bold">id</text>
+<line x1="716.5" y1="64" x2="716.5" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="730.5" y="87.0">uuid</text>
+<line x1="863.8" y1="64" x2="863.8" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="877.8" y="87.0">PK</text>
+<line x1="406.5" y1="98" x2="924.4" y2="98" stroke="#C04BC4" stroke-width="1"/>
+<text x="420.5" y="121.0">email</text>
+<line x1="716.5" y1="98" x2="716.5" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="730.5" y="121.0">text</text>
+<line x1="863.8" y1="98" x2="863.8" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="877.8" y="121.0">UK</text>
+<line x1="406.5" y1="132" x2="924.4" y2="132" stroke="#C04BC4" stroke-width="1"/>
+<text x="420.5" y="155.0">password_hash</text>
+<line x1="716.5" y1="132" x2="716.5" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="730.5" y="155.0">text</text>
+<line x1="863.8" y1="132" x2="863.8" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="877.8" y="155.0"></text>
+<line x1="406.5" y1="166" x2="924.4" y2="166" stroke="#C04BC4" stroke-width="1"/>
+<text x="420.5" y="189.0">role</text>
+<line x1="716.5" y1="166" x2="716.5" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="730.5" y="189.0">text</text>
+<line x1="863.8" y1="166" x2="863.8" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="877.8" y="189.0"></text>
+<line x1="406.5" y1="200" x2="924.4" y2="200" stroke="#C04BC4" stroke-width="1"/>
+<text x="420.5" y="223.0">created_at</text>
+<line x1="716.5" y1="200" x2="716.5" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="730.5" y="223.0">timestamptz</text>
+<line x1="863.8" y1="200" x2="863.8" y2="234" stroke="#C04BC4" stroke-width="1"/>
+<text x="877.8" y="223.0"></text>
+<rect x="956.4" y="924" width="344.4" height="204" fill="#EFFAF1" stroke="#3BB55A" stroke-width="2"/>
+<text x="1128.6" y="947.0" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">goal_contributions</text>
+<line x1="956.4" y1="958" x2="1300.8" y2="958" stroke="#3BB55A" stroke-width="1"/>
+<text x="970.4" y="981.0" font-weight="bold">id</text>
+<line x1="1092.9" y1="958" x2="1092.9" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1106.9" y="981.0">uuid</text>
+<line x1="1240.3" y1="958" x2="1240.3" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1254.3" y="981.0">PK</text>
+<line x1="956.4" y1="992" x2="1300.8" y2="992" stroke="#3BB55A" stroke-width="1"/>
+<text x="970.4" y="1015.0">goal_id</text>
+<line x1="1092.9" y1="992" x2="1092.9" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1106.9" y="1015.0">uuid</text>
+<line x1="1240.3" y1="992" x2="1240.3" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1254.3" y="1015.0">FK</text>
+<line x1="956.4" y1="1026" x2="1300.8" y2="1026" stroke="#3BB55A" stroke-width="1"/>
+<text x="970.4" y="1049.0">amount</text>
+<line x1="1092.9" y1="1026" x2="1092.9" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1106.9" y="1049.0">numeric</text>
+<line x1="1240.3" y1="1026" x2="1240.3" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1254.3" y="1049.0"></text>
+<line x1="956.4" y1="1060" x2="1300.8" y2="1060" stroke="#3BB55A" stroke-width="1"/>
+<text x="970.4" y="1083.0">note?</text>
+<line x1="1092.9" y1="1060" x2="1092.9" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1106.9" y="1083.0">text</text>
+<line x1="1240.3" y1="1060" x2="1240.3" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1254.3" y="1083.0"></text>
+<line x1="956.4" y1="1094" x2="1300.8" y2="1094" stroke="#3BB55A" stroke-width="1"/>
+<text x="970.4" y="1117.0">created_at</text>
+<line x1="1092.9" y1="1094" x2="1092.9" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1106.9" y="1117.0">timestamptz</text>
+<line x1="1240.3" y1="1094" x2="1240.3" y2="1128" stroke="#3BB55A" stroke-width="1"/>
+<text x="1254.3" y="1117.0"></text>
+<path d="M 536.0 234 L 536.0 289 L 234.8 289 L 234.8 400" fill="none" stroke="#333" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="525.9556249999999" y1="242" x2="545.9556249999999" y2="242" stroke="#333" stroke-width="2"/><line x1="525.9556249999999" y1="249" x2="545.9556249999999" y2="249" stroke="#333" stroke-width="2"/>
+<circle cx="234.75" cy="376" r="6" fill="#fff" stroke="#333" stroke-width="2"/><line x1="234.75" y1="386" x2="223.75" y2="400" stroke="#333" stroke-width="2"/><line x1="234.75" y1="386" x2="234.75" y2="400" stroke="#333" stroke-width="2"/><line x1="234.75" y1="386" x2="245.75" y2="400" stroke="#333" stroke-width="2"/>
+<text x="248.8" y="360" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">user_id (без FK)</text>
+<path d="M 665.4 234 L 665.4 289 L 681.7 289 L 681.7 400" fill="none" stroke="#333" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="655.425" y1="242" x2="675.425" y2="242" stroke="#333" stroke-width="2"/><line x1="655.425" y1="249" x2="675.425" y2="249" stroke="#333" stroke-width="2"/>
+<circle cx="681.7" cy="376" r="6" fill="#fff" stroke="#333" stroke-width="2"/><line x1="681.7" y1="386" x2="670.7" y2="400" stroke="#333" stroke-width="2"/><line x1="681.7" y1="386" x2="681.7" y2="400" stroke="#333" stroke-width="2"/><line x1="681.7" y1="386" x2="692.7" y2="400" stroke="#333" stroke-width="2"/>
+<text x="695.7" y="360" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">user_id (без FK)</text>
+<path d="M 794.9 234 L 794.9 289 L 1112.4 289 L 1112.4 400" fill="none" stroke="#333" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="784.894375" y1="242" x2="804.894375" y2="242" stroke="#333" stroke-width="2"/><line x1="784.894375" y1="249" x2="804.894375" y2="249" stroke="#333" stroke-width="2"/>
+<circle cx="1112.375" cy="376" r="6" fill="#fff" stroke="#333" stroke-width="2"/><line x1="1112.375" y1="386" x2="1101.375" y2="400" stroke="#333" stroke-width="2"/><line x1="1112.375" y1="386" x2="1112.375" y2="400" stroke="#333" stroke-width="2"/><line x1="1112.375" y1="386" x2="1123.375" y2="400" stroke="#333" stroke-width="2"/>
+<text x="1126.4" y="360" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">user_id (без FK)</text>
+<path d="M 1128.6 774 L 1128.6 849.0 L 1128.6 849.0 L 1128.6 924" fill="none" stroke="#333" stroke-width="2"/>
+<line x1="1118.6499999999999" y1="782" x2="1138.6499999999999" y2="782" stroke="#333" stroke-width="2"/><line x1="1118.6499999999999" y1="789" x2="1138.6499999999999" y2="789" stroke="#333" stroke-width="2"/>
+<circle cx="1128.6499999999999" cy="900" r="6" fill="#fff" stroke="#333" stroke-width="2"/><line x1="1128.6499999999999" y1="910" x2="1117.6499999999999" y2="924" stroke="#333" stroke-width="2"/><line x1="1128.6499999999999" y1="910" x2="1128.6499999999999" y2="924" stroke="#333" stroke-width="2"/><line x1="1128.6499999999999" y1="910" x2="1139.6499999999999" y2="924" stroke="#333" stroke-width="2"/>
+<text x="1142.6" y="884" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">goal_id (FK)</text>
+<text x="40" y="954" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">PK – первичный ключ, FK – внешний ключ,</text>
+<text x="40" y="984" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">UK – уникальность (в subscriptions: user_id и lower(name)),</text>
+<text x="40" y="1014" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">? – допускает NULL. Пунктир – логическая ссылка</text>
+<text x="40" y="1044" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">на users из другой базы, без FK.</text>
+<text x="40" y="1074" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">Ограничения CHECK – в docs/database.md.</text>
+</svg>

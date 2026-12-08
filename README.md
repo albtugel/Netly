@@ -401,8 +401,9 @@ netly/
 │   ├── security-checklist.md    OWASP API checks, the rate-limit fix before and after
 │   ├── requirements.md          business problem, user stories, decomposition
 │   ├── database.md              Budget Service schema, constraints, indexes, migrations
-│   ├── er-diagram.png           ER diagram of netly_budget
+│   ├── er-diagram.svg / .png     ER diagram drawn from the mermaid block in database.md (column, type, key)
 │   ├── verification.md          API checked against PostgreSQL and across restarts
+│   ├── budget-layers.svg / .png  Budget Service layers
 │   ├── architecture.drawio      diagram source
 │   └── architecture.png
 ├── scripts/
