@@ -339,7 +339,8 @@ struct PostgresIntegrationTests {
     /// The transactional scenario: step 1 inserts the contribution, step 2 raises `goals.saved_amount`.
     /// When step 2 breaks the target constraint, step 1 must be rolled back as well.
     @Test func contributionPastTargetRollsBackBothSteps() async throws {
-        let token = try await TestSupport.token()
+        let ownerID = UUID()
+        let token = try await TestSupport.token(userID: ownerID)
         let goalBody = #"{"name": "Laptop", "targetAmount": 1500, "savedAmount": 300, "targetDate": "2027-09-26", "priority": 8}"#
         try await withMigratedClient { postgres, logger in
             let router = buildRouter(
@@ -361,12 +362,14 @@ struct PostgresIntegrationTests {
                 let after = try TestSupport.decode(GoalFields.Response.self, from: try await api.send(.get, "/api/v1/goals/\(goal.id)"))
                 #expect(after.savedAmount == Decimal(string: "500.5"))
 
-                let rows = try await postgres.query(
-                    "SELECT count(*) FROM goal_contributions WHERE goal_id = \(UUID(uuidString: goal.id)!)"
-                )
-                for try await count in rows.decode(Int.self) {
-                    #expect(count == 1)
-                }
+                let list = try #require(
+                    try await PostgresGoalContributionRepository(client: postgres, logger: logger)
+                        .list(goalID: UUID(uuidString: goal.id)!, userID: ownerID, limit: 50, offset: 0))
+                #expect(list.total == 1)
+                #expect(list.records.map(\.amount) == [Decimal(string: "200.5")!])
+                let strangerList = try await PostgresGoalContributionRepository(client: postgres, logger: logger)
+                    .list(goalID: UUID(uuidString: goal.id)!, userID: UUID(), limit: 50, offset: 0)
+                #expect(strangerList == nil)
 
                 #expect(try await api.send(.delete, "/api/v1/goals/\(goal.id)").status == .noContent)
                 let orphans = try await postgres.query(
