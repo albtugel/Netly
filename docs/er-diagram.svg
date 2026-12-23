@@ -333,9 +333,9 @@
 <line x1="1173.55" y1="932" x2="1193.55" y2="932" stroke="#333" stroke-width="2"/><line x1="1173.55" y1="939" x2="1193.55" y2="939" stroke="#333" stroke-width="2"/>
 <circle cx="1183.55" cy="1050" r="6" fill="#fff" stroke="#333" stroke-width="2"/><line x1="1183.55" y1="1060" x2="1172.55" y2="1074" stroke="#333" stroke-width="2"/><line x1="1183.55" y1="1060" x2="1183.55" y2="1074" stroke="#333" stroke-width="2"/><line x1="1183.55" y1="1060" x2="1194.55" y2="1074" stroke="#333" stroke-width="2"/>
 <text x="1197.5" y="1034" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">goal_id (FK)</text>
-<text x="40" y="1104" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">PK – первичный ключ, FK – внешний ключ,</text>
-<text x="40" y="1134" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">UK – уникальность (в subscriptions: user_id и lower(name)),</text>
-<text x="40" y="1164" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">? – допускает NULL. Пунктир – логическая ссылка</text>
+<text x="40" y="1104" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">PK: первичный ключ, FK: внешний ключ,</text>
+<text x="40" y="1134" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">UK: уникальность (в subscriptions: user_id и lower(name)),</text>
+<text x="40" y="1164" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">?: допускает NULL. Пунктир: логическая ссылка</text>
 <text x="40" y="1194" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">на users из другой базы, без FK.</text>
-<text x="40" y="1224" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">Ограничения CHECK – в docs/database.md.</text>
+<text x="40" y="1224" fill="#444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">Ограничения CHECK описаны в docs/database.md.</text>
 </svg>
