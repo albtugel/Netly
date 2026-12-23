@@ -248,6 +248,16 @@ final class LineSink: @unchecked Sendable {
         }
     }
 
+    @Test(arguments: [("/", "debug"), ("/health", "debug"), ("/api/v1/goals", "info")])
+    func onlyTheProbesOfTheGatewayAreLoggedAtDebugLevel(path: String, level: String) async throws {
+        let sink = LineSink()
+        try await application(sink: sink).test(.router) { client in
+            _ = try await client.execute(uri: path, method: .get, headers: [.userAgent: "netly-gateway-probe"])
+            let access = try #require(sink.objects.first { $0["message"] == "request completed" })
+            #expect(access["level"] == level)
+        }
+    }
+
     @Test(arguments: [
         ("trace-42.a_b", true), (String(repeating: "a", count: 64), true), (String(repeating: "a", count: 65), false), ("", false),
         ("has\ttab", false), ("bell\u{7}", false), ("naïve", false), ("with space", true),

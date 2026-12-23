@@ -38,8 +38,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          for service in profile budget; do
-              (cd "services/$service-service" && swift package resolve)
+          for package in profile-service budget-service gateway; do
+              (cd "services/$package" && swift package resolve)
           done
 
       # swift-format comes with the same toolchain the services are built with; --strict turns every finding into a failure.
@@ -51,23 +51,26 @@ jobs:
           swift format lint --strict --recursive
           services/profile-service/Sources services/profile-service/Tests
           services/budget-service/Sources services/budget-service/Tests
+          services/gateway/Sources services/gateway/Tests
 
       - name: Create .env with throwaway secrets
         run: ./scripts/init-env.sh
 
-      # Both services against a real PostgreSQL. A failing test fails the step and the job stops here.
+      # Both services against a real PostgreSQL, the gateway against small upstream servers. A failing test fails the step and the job stops here.
       - name: Test
         run: ./scripts/test.sh
 
-      # The analogue of building the image: optimized release binaries of both services.
+      # The analogue of building the image: optimized release binaries of the services and the gateway.
       - name: Build
         run: ./scripts/build.sh
 
-      # Migrations on the still empty netly_profile and netly_budget databases, both services, then the end-to-end scenarios.
+      # Migrations on the still empty netly_profile and netly_budget databases, all processes, the end-to-end scenarios,
+      # then three Budget replicas and a rolling update under load (without self-healing: there is no launchd on Linux).
       - name: Deploy check
         run: |
           ./scripts/stack.sh up
           ./scripts/smoke.sh
+          ./scripts/rollout-check.sh
 
       - name: Service logs
         if: failure()

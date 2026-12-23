@@ -40,8 +40,10 @@ struct RequestObservabilityMiddleware<Context: RequestContext>: RouterMiddleware
         // The route template, not the raw path, so record ids do not create a series each.
         let route = context.endpointPath.flatMap { $0 == "NotFound" ? nil : $0 } ?? "unmatched"
         metrics.recordRequest(method: request.method.rawValue, route: route, status: Int(status.code), seconds: seconds)
+        // The gateway probes every replica twice a second; only these two routes, so the header hides nothing else.
+        let isProbe = ["/", "/health"].contains(route) && request.headers[.userAgent] == "netly-gateway-probe"
         context.logger.log(
-            level: status.code >= 500 ? .error : .info,
+            level: isProbe ? .debug : status.code >= 500 ? .error : .info,
             "request completed",
             metadata: [
                 "method": "\(request.method.rawValue)",
