@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end check of the running stack: health, authentication, budget CRUD, the summary cache,
-# request ids, metrics and a database outage. Stops at the first failure.
+# the income from Profile Service, request ids, metrics and a database outage. Stops at the first failure.
 #
 # Needs the stack up (scripts/init-env.sh once, then scripts/stack.sh up), curl, jq and openssl.
 # It stops PostgreSQL for a few seconds and starts it again, also when a check fails.
@@ -143,6 +143,23 @@ expect "PATCH invalidates the summary" 200
 request GET $API/summary "$TOKEN"
 expect_cache "summary after PATCH has the new figures" MISS '.subscriptionsMonthly == 9.99'
 
+echo "== Income and free balance"
+request POST $PROFILE/api/v1/income-sources "$TOKEN" '{"name":"Salary","payPeriod":"monthly","rate":1000}'
+expect "add a regular income source" 201 '.monthlyAmount == 1000'
+INCOME=$(field .id)
+request POST $PROFILE/api/v1/income-sources "$TOKEN" '{"name":"Tips","payPeriod":"fixed","rate":200,"isRegular":false}'
+expect "add an irregular income source" 201
+request GET "$PROFILE/api/v1/income-sources/$INCOME" "$OTHER"
+expect "another user reads the income source" 404
+request PUT $PROFILE/api/v1/expenses "$TOKEN" '{"rent":300}'
+expect "set the essential expenses" 200 '.total == 300'
+request GET $PROFILE/api/v1/users/me/baseline "$TOKEN"
+expect "baseline" 200 '.incomeGuaranteed == 1000 and .incomeExpected == 1200 and .essentialExpenses == 300'
+request GET $API/summary "$TOKEN"
+expect_cache "cached summary has the new income at once" HIT '.budgetStatus == "balanced" and .baseline.incomeGuaranteed == 1000
+    and ((.freeBalance - (1000 - 300 - .subscriptionsMonthly - .debtsMonthly)) | fabs) < 0.001
+    and (.goalFunding | length == 1 and all(.isFunded)) and .deficit == 0'
+
 echo "== Request id and logs"
 REQUEST_ID="smoke-$RUN"
 request GET $API/summary "$TOKEN" "" -H "X-Request-ID: $REQUEST_ID"
@@ -160,6 +177,9 @@ for _ in 1 2 3 4 5; do
 done
 [ -n "$LOGGED" ] || fail "no JSON 'request completed' line with requestId $REQUEST_ID in $BUDGET_LOG"
 pass "$BUDGET_LOG has the JSON access-log line with requestId $REQUEST_ID"
+jq -R -e -n --arg id "$REQUEST_ID" 'any(inputs | fromjson?; .requestId == $id and .path == "/api/v1/users/me/baseline")' \
+    .run/logs/profile.log >/dev/null || fail "Profile Service did not log requestId $REQUEST_ID for the baseline"
+pass "the request id reaches Profile Service"
 
 echo "== Metrics"
 for url in $PROFILE $BUDGET; do
@@ -182,7 +202,7 @@ for url in $PROFILE $BUDGET; do
     expect "database stopped: GET $url/health" 503 '.status == "degraded" and .checks.database == "down"'
 done
 request GET $API/summary "$TOKEN"
-expect_cache "database stopped: cached summary" HIT '.subscriptionsMonthly == 9.99'
+expect_cache "database stopped: cached summary" HIT '.subscriptionsMonthly == 9.99 and .budgetStatus == "unknown"'
 request GET $API/summary "$OTHER"
 expect "database stopped: uncached summary after ${SECONDS_TAKEN} s" 503 '.error.code == "service_unavailable"'
 

@@ -37,7 +37,9 @@ load_env() {
     DB_PORT=${DB_PORT:-5440}
     PROFILE_PORT=${PROFILE_PORT:-8081}
     BUDGET_PORT=${BUDGET_PORT:-8082}
-    export DB_USER DB_PORT HOST
+    # Follows PROFILE_PORT unless .env names another place.
+    PROFILE_SERVICE_URL=${PROFILE_SERVICE_URL:-http://127.0.0.1:$PROFILE_PORT}
+    export DB_USER DB_PORT HOST PROFILE_SERVICE_URL
     # PostgreSQL (and its initdb) refuse to start under an unset or invalid locale on macOS ("postmaster became multithreaded").
     if [ "$(uname)" = Darwin ]; then export LC_ALL=en_US.UTF-8; else export LC_ALL=C.UTF-8; fi
     mkdir -p "$RUN_DIR/bin" "$RUN_DIR/logs" "$RUN_DIR/pids"

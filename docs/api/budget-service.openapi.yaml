@@ -483,13 +483,19 @@ paths:
   /api/v1/summary:
     get:
       tags: [Summary]
-      summary: Monthly commitments of the user
+      summary: Monthly commitments, free balance and upcoming payments
       description: |
         Adds up what the user pays every month: the `monthlyCost` of every subscription, the `monthlyPayment` of
         every debt and the `requiredMonthlyContribution` of every active goal. It takes three reads of the database,
         so the result is cached in the service's memory per user for `SUMMARY_CACHE_TTL_SECONDS` (default 60).
 
-        The `X-Cache` header says where the answer came from: `MISS` (computed now) or `HIT` (served from the cache,
+        On every request the service also asks Profile Service (`GET /api/v1/users/me/baseline`, with the caller's own token and
+        `X-Request-ID`, at most 2 seconds) for the monthly income and essential expenses, and from them adds `baseline`,
+        `freeBalance`, `goalFunding` and `deficit`. The baseline is never cached, so a change of income shows at once.
+        When Profile Service is down, slow or answers anything but `200`, the summary still answers `200`:
+        `budgetStatus` is `unknown` and those four fields are absent.
+
+        The `X-Cache` header says where the commitments came from: `MISS` (computed now) or `HIT` (served from the cache,
         `computedAt` shows when it was computed). Creating, updating or deleting a subscription, debt or goal and adding a
         goal contribution drop the caller's cached summary before that write answers, so the next read is a `MISS` with fresh numbers.
         Failures are never cached.
@@ -515,6 +521,14 @@ paths:
                 totalMonthlyCommitments: 409.99
                 counts: { subscriptions: 1, debts: 1, goals: 1 }
                 computedAt: "2026-11-18T08:51:20Z"
+                budgetStatus: balanced
+                baseline: { incomeGuaranteed: 1270, incomeExpected: 1420, essentialExpenses: 650 }
+                freeBalance: 310.01
+                goalFunding:
+                  - { goalId: 0b7d4f3e-6c1a-4f55-9d0e-2f1c8a9b7e21, name: Laptop, priority: 8, required: 100, allocated: 100, isFunded: true }
+                deficit: 0
+                upcoming:
+                  - { kind: subscription, id: 5e1c2a90-3f4b-4d61-8a7e-9c0b1d2e3f40, name: Netflix, date: "2026-11-20", amount: 119.88 }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "500": { $ref: "#/components/responses/InternalError" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
@@ -758,8 +772,55 @@ components:
 
     Summary:
       type: object
-      required: [subscriptionsMonthly, debtsMonthly, goalsRequiredMonthly, totalMonthlyCommitments, counts, computedAt]
+      required: [subscriptionsMonthly, debtsMonthly, goalsRequiredMonthly, totalMonthlyCommitments, counts, computedAt, budgetStatus, upcoming]
       properties:
+        budgetStatus:
+          type: string
+          enum: [balanced, deficit, unknown]
+          description: "`deficit` when `deficit` is above 0; `unknown` when Profile Service could not be asked."
+        baseline:
+          type: object
+          description: The figures Profile Service reported; absent when `unknown`.
+          required: [incomeGuaranteed, incomeExpected, essentialExpenses]
+          properties:
+            incomeGuaranteed: { $ref: "#/components/schemas/Money" }
+            incomeExpected: { $ref: "#/components/schemas/Money" }
+            essentialExpenses: { $ref: "#/components/schemas/Money" }
+        freeBalance:
+          type: number
+          description: "`incomeGuaranteed - essentialExpenses - subscriptionsMonthly - debtsMonthly`; may be negative. Absent when `unknown`."
+        goalFunding:
+          type: array
+          description: |
+            Every active goal that still needs money, in the order it is funded: priority descending, then nearer `targetDate`, then id.
+            The free balance is handed out until it runs out. Absent when `unknown`.
+          items:
+            type: object
+            required: [goalId, name, priority, required, allocated, isFunded]
+            properties:
+              goalId: { type: string, format: uuid }
+              name: { type: string }
+              priority: { type: integer, minimum: 1, maximum: 10 }
+              required: { $ref: "#/components/schemas/Money" }
+              allocated: { $ref: "#/components/schemas/Money" }
+              isFunded: { type: boolean, description: The goal got everything it requires }
+        deficit:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: "`goalsRequiredMonthly - freeBalance`, or 0 when that is negative. Absent when `unknown`."
+        upcoming:
+          type: array
+          description: Subscription charges and debt due dates from today to 7 days ahead inclusive (UTC), by date. Present also when `unknown`.
+          items:
+            type: object
+            required: [kind, id, name, date, amount]
+            properties:
+              kind: { type: string, enum: [subscription, debt] }
+              id: { type: string, format: uuid }
+              name: { type: string, description: Subscription name or the debt's creditor }
+              date: { $ref: "#/components/schemas/CalendarDate" }
+              amount:
+                allOf: [{ $ref: "#/components/schemas/Money" }]
+                description: The subscription's price or the debt's full amount
         subscriptionsMonthly:
           allOf: [{ $ref: "#/components/schemas/Money" }]
           description: Sum of the subscriptions' `monthlyCost`.

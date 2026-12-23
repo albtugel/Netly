@@ -29,6 +29,8 @@ import VaporTesting
         (#"{"name": "Job", "payPeriod": "monthly", "rate": 10.005}"#, ["rate"], ["too_precise"]),
         (#"{"name": "Job", "payPeriod": "yearly", "rate": 10}"#, ["payPeriod"], ["invalid_value"]),
         (#"{"payPeriod": "monthly", "rate": 10}"#, ["name"], ["required"]),
+        // 60 characters but 120 code points, which is what the database counts.
+        ("{\"name\": \"\(String(repeating: "\u{0438}\u{0306}", count: 60))\", \"payPeriod\": \"monthly\", \"rate\": 10}", ["name"], ["too_long"]),
     ])
     func invalidIncomeSourceNamesTheField(json: String, fields: [String], codes: [String]) async throws {
         let token = try await TestSupport.token()

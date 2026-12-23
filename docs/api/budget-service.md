@@ -2,7 +2,7 @@
 
 The machine-readable contract is [`budget-service.openapi.yaml`](budget-service.openapi.yaml) (OpenAPI 3.1). This page describes the same API for people: conventions, validation rules, the error format, and a request/response example for every operation.
 
-All examples below are real responses from the service running against PostgreSQL, taken on 2026-09-26; the summary example was taken on 2026-11-18; the goal contributions, the status filter and the `409` example were taken on 2026-10-07 during the run recorded in [`../verification.md`](../verification.md). Only the `Date`, `Server` and `Content-Length` headers are left out. Error bodies are shown in the `{"error": …}` format introduced on 2026-10-28; their codes and messages are the ones the service returned.
+All examples below are real responses from the service running against PostgreSQL, taken on 2026-09-26; the summary example was taken on 2026-12-23; the goal contributions, the status filter and the `409` example were taken on 2026-10-07 during the run recorded in [`../verification.md`](../verification.md). Only the `Date`, `Server` and `Content-Length` headers are left out. Error bodies are shown in the `{"error": …}` format introduced on 2026-10-28; their codes and messages are the ones the service returned.
 
 ## Conventions
 
@@ -588,7 +588,7 @@ Another user's goal, or a goal that does not exist, answers `404` on both routes
 
 ### Summary — `/api/v1/summary`
 
-The user's monthly commitments, computed from the other resources and cached per user. Read-only; there is nothing to validate.
+The user's monthly commitments, computed from the other resources and cached per user, set against the income and essential expenses that Profile Service reports. Read-only; there is nothing to validate.
 
 | Field                     | Type    | Meaning                                                            |
 | ------------------------- | ------- | ------------------------------------------------------------------ |
@@ -598,10 +598,22 @@ The user's monthly commitments, computed from the other resources and cached per
 | `totalMonthlyCommitments` | money   | the three sums added together                                      |
 | `counts`                  | object  | `subscriptions`, `debts` and `goals` (active ones) that were summed |
 | `computedAt`              | instant | when the figures were computed; earlier than the request for a cached answer |
+| `budgetStatus`            | string  | `balanced`, `deficit` (`deficit` > 0) or `unknown` (Profile Service could not be asked) |
+| `baseline`                | object  | `incomeGuaranteed` (regular sources), `incomeExpected` (all sources), `essentialExpenses` |
+| `freeBalance`             | money   | `incomeGuaranteed - essentialExpenses - subscriptionsMonthly - debtsMonthly`; may be negative |
+| `goalFunding`             | array   | every active goal that still needs money, in funding order: `goalId`, `name`, `priority`, `required`, `allocated`, `isFunded` |
+| `deficit`                 | money   | `goalsRequiredMonthly - freeBalance`, or `0` when that is negative |
+| `upcoming`                | array   | `nextChargeDate` of subscriptions and `dueDate` of debts from today to 7 days ahead inclusive (UTC), by date: `kind` (`subscription` or `debt`), `id`, `name`, `date`, `amount` (the price or the full amount) |
+
+Money from Profile Service:
+
+- On every request, cache hit or not, Budget Service calls `GET /api/v1/users/me/baseline` at `PROFILE_SERVICE_URL` with the caller's own bearer token and `X-Request-ID`, waiting at most 2 seconds. It is never cached, so a change of income shows at once.
+- The goals get the free balance in order of priority (higher first), then nearer `targetDate`, then id. A goal may be funded partly; a negative balance funds nothing.
+- If Profile Service is down, slow or answers anything but `200`, the answer is still `200`: `budgetStatus` is `unknown`, `baseline`, `freeBalance`, `goalFunding` and `deficit` are absent, and a warning `profile baseline is unavailable` with the reason is logged. `/health` checks the database only.
 
 Cache rules:
 
-- The answer is kept in the service's memory per user for `SUMMARY_CACHE_TTL_SECONDS` (default 60, 0 to 86400, `0` turns the cache off). `X-Cache: HIT` marks a cached answer, `X-Cache: MISS` one computed for this request.
+- The commitments (not the baseline or what follows from it) are kept in the service's memory per user for `SUMMARY_CACHE_TTL_SECONDS` (default 60, 0 to 86400, `0` turns the cache off). `X-Cache: HIT` marks cached commitments, `X-Cache: MISS` ones computed for this request.
 - Creating, updating or deleting a subscription, debt or goal, and adding a goal contribution, drop the caller's cached summary before that write answers, so the next read is a `MISS` with fresh figures. Another user's writes do not affect it. A write that is rejected (`404`, `409`, `422`) changes nothing and keeps the cache.
 - A failed computation is never cached. A read that fails answers `500 internal_error`; if the reads have not finished 5 seconds after the miss, for example because the database is down or stalled, the answer is `503 service_unavailable` (the abandoned reads are not guaranteed to stop). A still-valid cached summary is served even then.
 - Concurrent misses of one user are not coalesced: N simultaneous requests compute and store N times (N x 3 reads).
@@ -618,10 +630,16 @@ HTTP/1.1 200 OK
 X-Cache: MISS
 Content-Type: application/json; charset=utf-8
 
-{"computedAt":"2026-11-18T09:29:03Z","counts":{"debts":0,"goals":1,"subscriptions":1},"debtsMonthly":0,"goalsRequiredMonthly":50,"subscriptionsMonthly":19.98,"totalMonthlyCommitments":69.98}
+{"baseline":{"essentialExpenses":550,"incomeExpected":750,"incomeGuaranteed":750},"budgetStatus":"balanced","computedAt":"2026-12-23T15:00:54Z","counts":{"debts":0,"goals":1,"subscriptions":1},"debtsMonthly":0,"deficit":0,"freeBalance":190.01,"goalFunding":[{"allocated":100,"goalId":"b6d953b4-cb1b-4fdc-a4cd-b3d83e71bcfc","isFunded":true,"name":"Laptop","priority":8,"required":100}],"goalsRequiredMonthly":100,"subscriptionsMonthly":9.99,"totalMonthlyCommitments":109.99,"upcoming":[{"amount":119.88,"date":"2026-12-28","id":"6d1054f3-77b3-408f-adca-c7c28eaaf4e9","kind":"subscription","name":"Netflix"}]}
 ```
 
-Asked again within the TTL, the same body comes back with `X-Cache: HIT` and the same `computedAt`. Real requests, timings and logs, including the database being stopped: [`../async-scenario.md`](../async-scenario.md).
+With Profile Service stopped, the same account gets:
+
+```json
+{"budgetStatus":"unknown","computedAt":"2026-12-23T15:00:54Z","counts":{"debts":0,"goals":1,"subscriptions":1},"debtsMonthly":0,"goalsRequiredMonthly":100,"subscriptionsMonthly":9.99,"totalMonthlyCommitments":109.99,"upcoming":[{"amount":119.88,"date":"2026-12-28","id":"6d1054f3-77b3-408f-adca-c7c28eaaf4e9","kind":"subscription","name":"Netflix"}]}
+```
+
+Asked again within the TTL, the commitments come back with `X-Cache: HIT` and the same `computedAt`, set against a freshly read baseline. Real requests, timings and logs of the cache, including the database being stopped: [`../async-scenario.md`](../async-scenario.md).
 
 ## Error examples
 

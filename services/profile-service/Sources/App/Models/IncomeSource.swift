@@ -94,7 +94,8 @@ final class IncomeSource: Model, @unchecked Sendable {
         var errors: [FieldError] = []
         if name.isEmpty {
             errors.append(FieldError(field: "name", code: "blank", message: "Must not be blank"))
-        } else if name.count > Self.maximumNameLength {
+        } else if name.unicodeScalars.count > Self.maximumNameLength {
+            // Code points, not characters: PostgreSQL's char_length in the CHECK counts them too.
             errors.append(FieldError(field: "name", code: "too_long", message: "Must be at most \(Self.maximumNameLength) characters"))
         }
         errors.checkMoney(rate, field: "rate", allowsZero: false)

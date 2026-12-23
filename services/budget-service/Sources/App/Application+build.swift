@@ -25,6 +25,7 @@ func buildApplication(configuration: AppConfiguration) async throws -> some Appl
             databaseProbe: {
                 for try await _ in try await postgres.query("SELECT 1", logger: logger) {}
             },
+            baselineLoader: ProfileService.baselineLoader(baseURL: configuration.profileServiceURL),
             logger: logger
         ),
         configuration: .init(
@@ -50,6 +51,7 @@ func buildRouter(
     databaseProbe: @escaping DatabaseProbe = {},
     healthTimeout: Duration = HealthResponse.defaultDatabaseTimeout,
     metrics: MetricsRegistry = MetricsRegistry(),
+    baselineLoader: @escaping BaselineLoader = { _ in throw ProfileServiceError(description: "no baseline loader is configured") },
     logger: Logger = makeLogger()
 ) -> Router<BudgetRequestContext> {
     let router = Router(context: BudgetRequestContext.self)
@@ -75,8 +77,10 @@ func buildRouter(
     ResourceController(repository: repositories.debts, clock: clock, summaryCache: summaryCache).addRoutes(to: api)
     ResourceController(repository: repositories.goals, clock: clock, summaryCache: summaryCache).addRoutes(to: api)
     GoalContributionController(repository: repositories.goalContributions, clock: clock, summaryCache: summaryCache).addRoutes(to: api)
-    SummaryController(repositories: repositories, cache: summaryCache, clock: clock, computeTimeout: summaryComputeTimeout)
-        .addRoutes(to: api)
+    SummaryController(
+        repositories: repositories, cache: summaryCache, clock: clock, loadBaseline: baselineLoader, computeTimeout: summaryComputeTimeout
+    )
+    .addRoutes(to: api)
 
     return router
 }

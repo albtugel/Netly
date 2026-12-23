@@ -1,4 +1,4 @@
-import Fluent
+import FluentPostgresDriver
 import Foundation
 import Vapor
 
@@ -61,7 +61,7 @@ struct APIError: Error, Equatable, Sendable {
     static func mappingMissingAccount(_ userID: UUID, _ write: () async throws -> Void) async throws {
         do {
             try await write()
-        } catch let error as any DatabaseError where error.isConstraintFailure {
+        } catch let error as PSQLError where error.serverInfo?[.sqlState] == PostgresError.Code.foreignKeyViolation.raw {
             throw notFound("User \(userID.uuidString.lowercased()) was not found")
         }
     }

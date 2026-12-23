@@ -3,7 +3,8 @@ info:
   title: Netly Profile Service API
   version: 1.0.0
   description: |
-    Registration, login and accounts. Issues the access token that Budget Service accepts.
+    Registration, login, accounts, income sources and essential expenses. Issues the access token that Budget Service accepts,
+    and answers Budget Service's question about the user's baseline.
 
     * Passwords are stored only as bcrypt hashes (cost 12).
     * `POST /auth/login` returns an HS256 JWT valid for 15 minutes with `sub` (user id), `role`, `iat` and `exp`.
@@ -19,6 +20,8 @@ tags:
     description: Public registration and login.
   - name: Users
     description: The caller's own account.
+  - name: Income
+    description: The caller's income sources, essential expenses and the monthly baseline built from them.
   - name: Admin
     description: Operations for the `admin` role only.
   - name: Health
@@ -189,6 +192,149 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/income-sources:
+    get:
+      tags: [Income]
+      summary: The caller's income sources
+      operationId: listIncomeSources
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: One page of income sources, oldest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IncomeSourcePage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    post:
+      tags: [Income]
+      summary: Add an income source
+      operationId: createIncomeSource
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IncomeSourceCreate" }
+            example: { name: Barista shifts, payPeriod: hourly, rate: 6, unitsPerWeek: 20 }
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              description: Path of the new source
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IncomeSource" }
+        "400": { $ref: "#/components/responses/MalformedJSON" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /api/v1/income-sources/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Income]
+      summary: One income source
+      operationId: getIncomeSource
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The source; another user's answers `404`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IncomeSource" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    patch:
+      tags: [Income]
+      summary: Update an income source partially
+      operationId: updateIncomeSource
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IncomeSourceUpdate" }
+            example: { rate: 6.5 }
+      responses:
+        "200":
+          description: The updated source
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IncomeSource" }
+        "400": { $ref: "#/components/responses/MalformedJSON" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      tags: [Income]
+      summary: Delete an income source
+      operationId: deleteIncomeSource
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /api/v1/expenses:
+    get:
+      tags: [Income]
+      summary: The caller's essential monthly expenses
+      operationId: getExpenses
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Every category; zero when never set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expenses" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      tags: [Income]
+      summary: Replace the essential expenses
+      operationId: replaceExpenses
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExpensesInput" }
+            example: { rent: 350, food: 200 }
+      responses:
+        "200":
+          description: The new set; a category left out of the body is zero
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expenses" }
+        "400": { $ref: "#/components/responses/MalformedJSON" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /api/v1/users/me/baseline:
+    get:
+      tags: [Income]
+      summary: Monthly income and essential expenses of the caller
+      operationId: getBaseline
+      security: [{ bearerAuth: [] }]
+      description: |
+        What Budget Service asks for on every `GET /api/v1/summary`, forwarding the user's own token and `X-Request-ID`.
+      responses:
+        "200":
+          description: The three monthly figures
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Baseline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /api/v1/admin/users:
     get:
       tags: [Admin]
@@ -277,6 +423,72 @@ components:
         email: { type: string, format: email }
         role: { $ref: "#/components/schemas/Role" }
         createdAt: { type: string, format: date-time }
+    Money:
+      type: number
+      minimum: 0
+      description: At most two decimal places.
+    PayPeriod:
+      type: string
+      enum: [hourly, daily, weekly, monthly, fixed]
+      description: "`fixed` is a monthly sum that is not pay for time: a scholarship, average tips."
+    IncomeSourceUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        payPeriod: { $ref: "#/components/schemas/PayPeriod" }
+        rate: { type: number, exclusiveMinimum: 0, maximum: 100000000 }
+        unitsPerWeek:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 168
+          description: Hours (at most 168) or days (at most 7) worked in a week. Required for `hourly` and `daily`, rejected for the others.
+        isRegular: { type: boolean, default: true, description: Regular income is guaranteed; irregular income is only expected. }
+    IncomeSourceCreate:
+      allOf: [{ $ref: "#/components/schemas/IncomeSourceUpdate" }]
+      required: [name, payPeriod, rate]
+    IncomeSource:
+      allOf: [{ $ref: "#/components/schemas/IncomeSourceUpdate" }]
+      type: object
+      required: [id, name, payPeriod, rate, isRegular, monthlyAmount, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        monthlyAmount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: "What the source adds to the monthly income; a year has 52 weeks."
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    IncomeSourcePage:
+      type: object
+      required: [items, limit, offset, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/IncomeSource" } }
+        limit: { type: integer }
+        offset: { type: integer }
+        total: { type: integer }
+    ExpensesInput:
+      type: object
+      properties:
+        rent: { $ref: "#/components/schemas/Money" }
+        food: { $ref: "#/components/schemas/Money" }
+        utilities: { $ref: "#/components/schemas/Money" }
+        transport: { $ref: "#/components/schemas/Money" }
+    Expenses:
+      allOf: [{ $ref: "#/components/schemas/ExpensesInput" }]
+      type: object
+      required: [rent, food, utilities, transport, total]
+      properties:
+        total: { $ref: "#/components/schemas/Money" }
+    Baseline:
+      type: object
+      required: [incomeGuaranteed, incomeExpected, essentialExpenses]
+      properties:
+        incomeGuaranteed:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Regular sources only.
+        incomeExpected:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Regular and irregular sources together.
+        essentialExpenses: { $ref: "#/components/schemas/Money" }
     Token:
       type: object
       required: [accessToken, tokenType, expiresIn]
@@ -289,7 +501,9 @@ components:
       required: [field, code, message]
       properties:
         field: { type: string }
-        code: { type: string, enum: [required, invalid_type, invalid_format, too_short, too_long, out_of_range] }
+        code:
+          type: string
+          enum: [required, invalid_type, invalid_value, invalid_format, blank, too_short, too_long, out_of_range, must_be_positive, must_not_be_negative, too_large, too_precise, not_applicable]
         message: { type: string }
     Error:
       type: object
@@ -332,7 +546,7 @@ components:
               message: Token has expired
               details: []
     NotFound:
-      description: The account behind a still-valid token no longer exists
+      description: No such record for this user, or the account behind a still-valid token no longer exists
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

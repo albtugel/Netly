@@ -12,6 +12,10 @@ struct AppConfiguration: Sendable {
     var database: PostgresClient.Configuration
     /// How long `GET /api/v1/summary` may be served from the cache; zero turns the cache off.
     var summaryCacheTTL: TimeInterval = SummaryCache.defaultTTL
+    /// Where the income and the essential expenses come from: `PROFILE_SERVICE_URL`.
+    var profileServiceURL = AppConfiguration.defaultProfileServiceURL
+
+    static let defaultProfileServiceURL = URL(string: "http://localhost:8081")!
 
     struct InvalidConfiguration: Error, CustomStringConvertible {
         let description: String
@@ -23,7 +27,8 @@ struct AppConfiguration: Sendable {
             port: environment["PORT"].flatMap(Int.init) ?? 8082,
             jwtSecret: environment["JWT_SECRET"] ?? "",
             database: try .fromEnvironment(environment),
-            summaryCacheTTL: try summaryCacheTTL(environment["SUMMARY_CACHE_TTL_SECONDS"])
+            summaryCacheTTL: try summaryCacheTTL(environment["SUMMARY_CACHE_TTL_SECONDS"]),
+            profileServiceURL: try profileServiceURL(environment["PROFILE_SERVICE_URL"])
         )
         guard !configuration.jwtSecret.isEmpty else {
             throw InvalidConfiguration(
@@ -33,6 +38,14 @@ struct AppConfiguration: Sendable {
             throw InvalidConfiguration(description: "JWT_SECRET must be at least \(minimumJWTSecretLength) bytes long")
         }
         return configuration
+    }
+
+    private static func profileServiceURL(_ raw: String?) throws -> URL {
+        guard let raw, !raw.isEmpty else { return defaultProfileServiceURL }
+        guard let url = URL(string: raw), ["http", "https"].contains(url.scheme), url.host?.isEmpty == false else {
+            throw InvalidConfiguration(description: "PROFILE_SERVICE_URL must be an http or https URL with a host, got \(raw)")
+        }
+        return url
     }
 
     /// A day is far beyond any useful TTL; the bound also keeps the value safely convertible and addable to a date.

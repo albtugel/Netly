@@ -129,6 +129,19 @@ final class Flag: @unchecked Sendable {
         #expect(configuration.summaryCacheTTL == 60)
     }
 
+    @Test func readsProfileServiceURLAndDefaultsToTheLocalPort() throws {
+        #expect(try AppConfiguration.fromEnvironment(Self.environment).profileServiceURL.absoluteString == "http://localhost:8081")
+        let environment = Self.environment.merging(["PROFILE_SERVICE_URL": "https://profile.internal:9000"]) { $1 }
+        #expect(try AppConfiguration.fromEnvironment(environment).profileServiceURL.absoluteString == "https://profile.internal:9000")
+    }
+
+    @Test(arguments: ["localhost:8081", "ftp://profile", "http://", "not a url"])
+    func rejectsInvalidProfileServiceURL(raw: String) {
+        #expect(throws: AppConfiguration.InvalidConfiguration.self) {
+            _ = try AppConfiguration.fromEnvironment(Self.environment.merging(["PROFILE_SERVICE_URL": raw]) { $1 })
+        }
+    }
+
     @Test(arguments: [("15", 15.0), ("0", 0.0), ("", 60.0), ("86400", 86_400.0)])
     func readsSummaryCacheTTL(raw: String, expected: Double) throws {
         var environment = Self.environment

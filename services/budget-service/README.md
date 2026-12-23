@@ -24,6 +24,7 @@ DB_NAME=netly_budget swift run
 | `DB_USER` | — | Database user, required |
 | `DB_PASSWORD` | — | Database password, required |
 | `DB_SSLMODE` | — | `require` forces TLS; otherwise the connection is plain, as on this machine |
+| `PROFILE_SERVICE_URL` | `http://localhost:8081` | Where to ask for the income and essential expenses; an http or https URL, anything else stops start-up |
 | `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `notice`, `warning`, `error` or `critical`; anything else stops start-up with a message |
 | `SUMMARY_CACHE_TTL_SECONDS` | `60` | How long `GET /api/v1/summary` is served from the in-process cache, 0 to 86400 seconds; `0` turns the cache off |
 
@@ -76,8 +77,9 @@ set -a && . ../../.env && set +a && DB_NAME=netly_budget_test swift test
 
 ## Summary cache
 
-`GET /api/v1/summary` adds up what the user owes every month: subscriptions' `monthlyCost`, debts' `monthlyPayment` and the `requiredMonthlyContribution` of active goals. It costs three repository reads, so the result is kept per user in the `SummaryCache` actor ([`Sources/App/Cache`](Sources/App/Cache/SummaryCache.swift)) for `SUMMARY_CACHE_TTL_SECONDS`.
+`GET /api/v1/summary` adds up what the user owes every month: subscriptions' `monthlyCost`, debts' `monthlyPayment` and the `requiredMonthlyContribution` of active goals. It costs three repository reads, so that part is kept per user in the `SummaryCache` actor ([`Sources/App/Cache`](Sources/App/Cache/SummaryCache.swift)) for `SUMMARY_CACHE_TTL_SECONDS`.
 
+- **Income is not cached.** The free balance, goal funding and deficit are computed on every request from Profile Service's baseline (the caller's token, 2 s limit), because this service cannot know when the income changes. Without an answer the summary is still `200`, with `budgetStatus: unknown`.
 - **Invalidation.** Creating, updating or deleting a subscription, debt or goal, and adding a goal contribution, drop the caller's entry before the response is sent, so the next read recomputes. Other users' entries stay.
 - **Failures are not cached.** If a repository read fails, the client gets the usual error body (`500 internal_error`, or `503 service_unavailable` when the reads have not finished 5 seconds after the miss; the abandoned reads are not guaranteed to stop), the next request tries again, and a still-valid cached entry keeps being served while the database is down.
 - **Bounded.** At most 10 000 entries; when full, the oldest one goes.
@@ -133,7 +135,7 @@ All `/api/v1` routes require `Authorization: Bearer <jwt>` and only see the call
 | DELETE | `/api/v1/{resource}/{id}`  | Delete; `204`                                     |
 | POST   | `/api/v1/goals/{id}/contributions` | Top up a goal: records the contribution and raises `savedAmount` in one transaction; `201` |
 | GET    | `/api/v1/goals/{id}/contributions` | The goal's contributions, oldest first, paged like any list |
-| GET    | `/api/v1/summary`          | Monthly commitments of the user; cached for `SUMMARY_CACHE_TTL_SECONDS`, `X-Cache: HIT` or `MISS` |
+| GET    | `/api/v1/summary`          | Monthly commitments, free balance, goal funding and payments due within 7 days; commitments cached for `SUMMARY_CACHE_TTL_SECONDS`, `X-Cache: HIT` or `MISS` |
 
 `{resource}` is `subscriptions`, `debts` or `goals`. `GET /api/v1/goals` also accepts `?status=active|completed|archived`.
 

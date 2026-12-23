@@ -77,7 +77,7 @@ Spending Service uses the same stack as Budget Service: its data model is flat (
 
 ## Getting Started
 
-Current state: Profile Service registers users, stores bcrypt password hashes in PostgreSQL, issues 15-minute JWTs with a `user` or `admin` role and guards an admin-only route. Budget Service serves a JWT-protected CRUD API for subscriptions, debts and savings goals, plus goal contributions recorded in a transaction. Data lives in PostgreSQL behind a repository layer, the schema is managed by migrations, monthly equivalents are computed on read, `GET /api/v1/summary` adds them up into the user's monthly commitments behind an in-process cache, and every error of both services has the same `{"error": {"code", "message", "details"}}` body. The API contracts are [`docs/api/profile-service.openapi.yaml`](docs/api/profile-service.openapi.yaml) and [`docs/api/budget-service.openapi.yaml`](docs/api/budget-service.openapi.yaml); validation rules, the error format and a request/response example for every operation are in [`docs/api/budget-service.md`](docs/api/budget-service.md). Spending Service is designed; its implementation is planned.
+Current state: Profile Service registers users, stores bcrypt password hashes in PostgreSQL, issues 15-minute JWTs with a `user` or `admin` role and guards an admin-only route; it also keeps each user's income sources and essential expenses. Budget Service serves a JWT-protected CRUD API for subscriptions, debts and savings goals, plus goal contributions recorded in a transaction. Data lives in PostgreSQL behind a repository layer, the schema is managed by migrations, monthly equivalents are computed on read, `GET /api/v1/summary` adds them up into the user's monthly commitments behind an in-process cache and, with the income it asks Profile Service for, computes the free balance, its distribution over the goals, the deficit and the payments due within 7 days, and every error of both services has the same `{"error": {"code", "message", "details"}}` body. The API contracts are [`docs/api/profile-service.openapi.yaml`](docs/api/profile-service.openapi.yaml) and [`docs/api/budget-service.openapi.yaml`](docs/api/budget-service.openapi.yaml); validation rules, the error format and a request/response example for every operation are in [`docs/api/budget-service.md`](docs/api/budget-service.md). Spending Service is designed; its implementation is planned.
 
 Requires Swift 6.4 or newer (current releases of the dependencies, such as swift-log 1.17 and swift-crypto 5, need a compiler newer than 6.2; Package.resolved pins the versions that were tested) and PostgreSQL 16 (`initdb`, `pg_ctl`, `psql`; macOS: `brew install postgresql@16`, Ubuntu: `apt-get install postgresql`), plus `openssl` for the secrets and `curl` and `jq` for the checks. There is no Docker: the services run as ordinary processes of your user. `Package.resolved` is committed and already pins `swift-collections` 1.6.0 for Budget Service, because the Swift 6.4 toolchain from the Xcode beta cannot build 1.7.x yet; there is nothing to pin by hand.
 
@@ -126,7 +126,7 @@ Nothing environment-specific is compiled into the binaries: every setting comes 
 | `HOST` | `127.0.0.1` | address both services bind to (loopback only; see above) |
 | `DB_HOST`, `DB_PORT` | `localhost`, `5440` | where the services find PostgreSQL, and the port the cluster listens on |
 | `PROFILE_PORT`, `BUDGET_PORT` | `8081`, `8082` | HTTP ports of the services |
-| `PROFILE_SERVICE_URL` | `http://localhost:8081` | where Budget Service finds Profile Service (reserved, not read yet) |
+| `PROFILE_SERVICE_URL` | `http://localhost:8081` | where Budget Service finds Profile Service; `stack.sh` derives it from `PROFILE_PORT` when unset |
 | `LOG_LEVEL` | `info` | `trace` to `critical`; anything else stops start-up |
 | `SUMMARY_CACHE_TTL_SECONDS` | `60` | summary cache lifetime, `0` turns it off |
 
@@ -187,7 +187,7 @@ The server refuses to start while the schema is behind the code.
 
 ### Summary cache
 
-`GET /api/v1/summary` returns what the user has to pay every month: subscriptions, debts and the contributions that active goals require. The result is cached in Budget Service's memory per user for `SUMMARY_CACHE_TTL_SECONDS` (default 60, at most 86400; `0` turns the cache off).
+`GET /api/v1/summary` returns what the user has to pay every month: subscriptions, debts and the contributions that active goals require. It also sets them against the income from Profile Service (see [the contract](docs/api/budget-service.md#summary--apiv1summary)). The commitments are cached in Budget Service's memory per user for `SUMMARY_CACHE_TTL_SECONDS` (default 60, at most 86400; `0` turns the cache off).
 
 **Why caching fits Netly.** The summary is the figure the iOS home screen asks for on every launch and refresh, while it changes only when the user edits a subscription, a debt or a goal, so reads far outnumber writes. One summary costs three database reads and a calculation, and a per-user entry in the service's own memory removes most of that load without adding a component such as Redis. Because every write that affects the summary drops the user's entry at once, the user never sees stale numbers after an edit; the TTL only bounds how long an entry lives.
 
@@ -283,7 +283,7 @@ Profile Service is back at once. Budget Service needs a few seconds, longer the 
 
 `LOG_LEVEL` sets the threshold. `path` is the route template, so record ids do not appear in it; status 500 and above is logged as `error`. While the database is down, Vapor's connection pool also logs its own connection errors.
 
-**Request id.** A client's `X-Request-ID` (1 to 64 printable ASCII characters) is kept, otherwise one is generated. It comes back in the `X-Request-ID` response header and is the `requestId` of every log line of that request, including the summary cache's lines in Budget Service. Budget Service does not call Profile Service yet, so the id is not propagated between services.
+**Request id.** A client's `X-Request-ID` (1 to 64 printable ASCII characters) is kept, otherwise one is generated. It comes back in the `X-Request-ID` response header and is the `requestId` of every log line of that request, including the summary cache's lines in Budget Service. Budget Service sends it on to Profile Service when it asks for the baseline, so one id finds the request in both logs.
 
 **Metrics.** `GET /metrics` on each service, in the Prometheus text format, without a token:
 

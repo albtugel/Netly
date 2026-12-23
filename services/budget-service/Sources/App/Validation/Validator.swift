@@ -24,7 +24,8 @@ struct Validator {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             add(field: field, code: "blank", message: "Must not be blank")
-        } else if trimmed.count > maxLength {
+        } else if trimmed.unicodeScalars.count > maxLength {
+            // Code points, not characters: PostgreSQL's char_length in the CHECK counts them too.
             add(field: field, code: "too_long", message: "Must be at most \(maxLength) characters")
         }
     }

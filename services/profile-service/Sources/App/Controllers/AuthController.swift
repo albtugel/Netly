@@ -86,7 +86,7 @@ struct AuthController: RouteCollection {
 
     /// One `@`, no whitespace, a dot in the domain. Deliverability is not checked here.
     static func isValidEmail(_ email: String) -> Bool {
-        email.count <= maximumEmailLength
+        email.unicodeScalars.count <= maximumEmailLength
             && email.range(of: #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#, options: .regularExpression) != nil
     }
 }

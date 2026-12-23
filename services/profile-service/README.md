@@ -1,6 +1,6 @@
 # netly-profile
 
-Зона ответственности: регистрация, вход и выдача токена, роли; далее — онбординг, источники дохода, обязательные расходы.
+Зона ответственности: регистрация, вход и выдача токена, роли, источники дохода и обязательные расходы; далее — онбординг.
 
 Фреймворк: Vapor + Fluent + JWT. Порт по умолчанию: 8081. База: `netly_profile`.
 
@@ -27,6 +27,12 @@ swift run App make-admin a@netly.kz  # выдать роль admin сущест�
 | POST  | `/api/v1/auth/login`    | все          | Вход, `200` и JWT на 15 минут                      |
 | GET   | `/api/v1/users/me`      | user, admin  | Аккаунт владельца токена                           |
 | GET   | `/api/v1/admin/users`   | admin        | Все аккаунты постранично; `user` получает `403`    |
+| GET, POST | `/api/v1/income-sources` | user, admin | Свои источники дохода: список постранично и создание (`201`) |
+| GET, PATCH, DELETE | `/api/v1/income-sources/{id}` | user, admin | Один источник; чужой отвечает `404` |
+| GET, PUT | `/api/v1/expenses` | user, admin | Обязательные расходы: `rent`, `food`, `utilities`, `transport`; `PUT` заменяет весь набор, пропущенное равно 0 |
+| GET   | `/api/v1/users/me/baseline` | user, admin | Гарантированный и ожидаемый доход и обязательные расходы за месяц; его вызывает Budget Service |
+
+Источник дохода: `name`, `payPeriod` (`hourly`, `daily`, `weekly`, `monthly`, `fixed`), `rate`, `unitsPerWeek` (часы или дни в неделю, только для `hourly` и `daily`, там обязателен), `isRegular` (по умолчанию `true`); в ответе есть месячный эквивалент `monthlyAmount`.
 
 Контракт: [`docs/api/profile-service.openapi.yaml`](../../docs/api/profile-service.openapi.yaml). Ошибки — `{"error": {"code": …, "message": …, "details": […]}}`, как у Budget Service.
 
