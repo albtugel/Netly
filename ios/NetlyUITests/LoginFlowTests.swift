@@ -26,7 +26,8 @@ final class LoginFlowTests: XCTestCase {
         logIn(password: "demo-user-pass")
         let freeBalance = app.staticTexts["summary.freeBalance"]
         XCTAssertTrue(freeBalance.waitForExistence(timeout: 10))
-        XCTAssertEqual(freeBalance.label, "524,43")
+        // Not a fixed sum: debts are spread over the months left, so the balance changes every month.
+        XCTAssertNotNil(freeBalance.label.wholeMatch(of: /-?[\d\s]+,\d{2}/), "not an amount: \(freeBalance.label)")
         app.buttons["summary.logout"].tap()
         XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 5))
     }
