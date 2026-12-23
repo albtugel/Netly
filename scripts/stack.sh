@@ -164,7 +164,8 @@ job_pid() { # NAME -> prints the pid if the process is alive
 job_crashed() { # NAME -> true when a job that was just started has already died
     if [ -n "$LAUNCHD" ]; then
         # launchd starts a dead job again, so a second run means the first one failed.
-        launchctl print "$DOMAIN/$LABEL.$1" 2>/dev/null | grep -Eq 'runs = ([2-9]|[1-9][0-9])'
+        # The output is read whole: with pipefail, `launchctl | grep -q` can fail although the line is there.
+        grep -Eq 'runs = ([2-9]|[1-9][0-9])' <<<"$(launchctl print "$DOMAIN/$LABEL.$1" 2>/dev/null)"
     else
         ! job_pid "$1" >/dev/null
     fi
