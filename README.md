@@ -45,32 +45,61 @@ Requires Swift 6.4 or newer (current releases of the dependencies, such as swift
 
 ```bash
 ./scripts/init-env.sh          # once: creates .env with generated secrets
-./scripts/stack.sh up          # builds if needed, starts PostgreSQL, migrates, starts both services
-./scripts/stack.sh status      # running or not, and the /health answer of each service
+./scripts/stack.sh up          # builds if needed, starts PostgreSQL, migrates, starts the services and the gateway
+./scripts/stack.sh status      # every process with its version and /health answer
 ./scripts/seed.sh              # demo data: demo.user@netly.kz (user, 20 goals) and demo.admin@netly.kz (admin); made up
 ./scripts/smoke.sh             # end-to-end check of the running stack; stops PostgreSQL for a few seconds
-./scripts/stack.sh down        # stop both services, then PostgreSQL; the data stays in .run/pgdata
+./scripts/stack.sh down        # stop everything, then PostgreSQL; the data stays in .run/pgdata
 ./scripts/stack.sh reset --yes # also deletes the database cluster .run/pgdata and all data
 ```
 
-`scripts/build.sh` is the packaging step. It resolves the dependencies of both services (one step, fetched once), then compiles each with `swift build -c release --product App` and copies the optimized binaries to `.run/bin/profile` and `.run/bin/budget`. It refuses to run as root, because the services must not. Rerun it after a code change; `stack.sh up` runs it only when `.run/bin` is empty.
+`scripts/build.sh [SERVICE...]` is the packaging step. It resolves the dependencies, compiles each package with `swift build -c release --product App` and stores the optimized binaries as a release, `.run/releases/<version>/<service>`. The version is the short commit hash, plus `-dirty-<time>` when there are uncommitted changes, so a release is never overwritten by different code. `.run/bin/<service>` is a link to the current release. The last three releases are kept, and any that is running. The script refuses to run as root, because the services must not. `stack.sh up` runs it only when a binary is missing, so rerun it after a code change or use `stack.sh rollout`.
 
 `scripts/stack.sh up` then, in this order:
 
 1. reads `.env` and stops with a message if it is missing or `DB_PASSWORD` or `JWT_SECRET` is empty;
 2. creates the PostgreSQL cluster in `.run/pgdata` on the first run (`initdb`, `scram-sha-256`, listens on `127.0.0.1` and `DB_PORT` only, the role `DB_USER` with `DB_PASSWORD` passed through a mode-600 password file that is deleted at once, the databases `netly_profile` and `netly_budget`), starts it and waits for `pg_isready`;
-3. applies the migrations of both services to the database (`profile migrate --yes`, `budget migrate`), so a clean database ends with the schema in place;
-4. starts Profile Service (`serve --env production`) and waits for `/health` to answer `200`, then does the same for Budget Service (the analogue of `depends_on: service_healthy`).
+3. applies the migrations of both services (`profile migrate --yes`, `budget migrate`), so a clean database ends with the schema in place;
+4. starts Profile Service, one replica of Budget Service and the gateway, waiting for each to be healthy before the next.
 
-| Component | Address | Files |
-| --------- | ------- | ----- |
-| PostgreSQL | `127.0.0.1:5440` (`DB_PORT`) | `.run/pgdata`, `.run/logs/postgres.log` |
-| Profile Service | port `8081` (`PROFILE_PORT`) | `.run/logs/profile.log`, `.run/pids/profile.pid` |
-| Budget Service | port `8082` (`BUDGET_PORT`) | `.run/logs/budget.log`, `.run/pids/budget.pid` |
+| Component | Address | Log |
+| --------- | ------- | --- |
+| PostgreSQL | `127.0.0.1:5440` (`DB_PORT`) | `.run/logs/postgres.log` |
+| Profile Service | port `8081` (`PROFILE_PORT`) | `.run/logs/profile.log` |
+| Gateway | port `8082` (`BUDGET_PORT`) | `.run/logs/gateway.log` |
+| Budget Service replicas | ports from `8182` (`BUDGET_PORT` + 100) | `.run/logs/budget.log`, shared |
 
 `up` twice is harmless: what is running is left alone. `.run/` is git-ignored and survives `down`, as the named volume did before. The services find the database and each other through the addresses in `.env` (`DB_HOST`, `DB_PORT`, `PROFILE_SERVICE_URL`), never through anything written in the code. "By service name" is therefore replaced by configured host names: with one host, they are all `localhost`.
 
-Both services and PostgreSQL listen on loopback (`127.0.0.1`) only: the services bind to `HOST`, which is `127.0.0.1` by default. The system has no TLS and `/metrics` needs no token, so bind to another address only behind a TLS reverse proxy that keeps `/metrics` internal.
+The services, the gateway and PostgreSQL listen on loopback (`127.0.0.1`) only: they bind to `HOST`, which is `127.0.0.1` by default. The system has no TLS, and `/metrics` and `/gateway/status` need no token, so bind to another address only behind a TLS reverse proxy that keeps those two internal.
+
+### Scaling, updating and self-healing
+
+On macOS every process is a job of `launchd`, the system's own process supervisor, and the gateway sends requests to the replicas of Budget Service in turn. Together they do on one machine what the project needs from Kubernetes:
+
+| Kubernetes | Here | How to see it |
+| ---------- | ---- | ------------- |
+| `replicas`, `kubectl scale` | `./scripts/stack.sh scale budget 3` | `stack.sh status` lists three replicas |
+| Service | the gateway, round robin | the `X-Served-By` response header changes from request to request |
+| readiness probe | the gateway asks every replica for `/health` twice a second | `curl localhost:8082/gateway/status` |
+| restart of a failed pod | `launchd` with `KeepAlive` | `kill -9 <pid>`, then `stack.sh status` shows a new pid |
+| rolling update | `./scripts/stack.sh rollout budget` | `version` in `curl localhost:8082/` changes, no request fails |
+| `rollout undo` | `./scripts/stack.sh rollback budget` | `version` is the previous one again |
+| Secret, ConfigMap | `.env`, read at every start; no secret is copied into a job file | |
+
+`rollout` builds the service, applies its migrations and replaces the replicas one at a time: start the new one, wait until the gateway sees it as ready, take the old one out of the gateway's list, wait for its last requests, stop it. If the new release does not become healthy, it is stopped and the old replicas keep running. Profile Service is not touched. With a second argument, `rollout budget <version>` uses a release that is already built, so nobody waits for the compiler.
+
+`./scripts/rollout-check.sh` proves it under load: three replicas, continuous `GET`, `POST` and `DELETE` requests, one replica killed with `kill -9`, then a rolling update. It fails if any request failed; only a write that was in flight on the killed replica is counted separately, because the gateway must not repeat it.
+
+Limits, compared with Kubernetes:
+
+- Everything runs on one machine; if it fails, the system is down.
+- `launchd` restarts a process that has exited, not one that hangs. The gateway stops sending requests to a hanging replica.
+- Profile Service and the gateway have one process each, so their `rollout` is a short restart. Budget Service keeps answering while Profile Service restarts (`budgetStatus: "unknown"`).
+- `rollback` does not revert migrations, so a migration must stay compatible with the previous release.
+- Linux has no `launchd`: there the processes run under `nohup` and a crashed one stays down.
+
+The jobs live in the user's session and their files in `.run/launchd`, so nothing starts at login and `stack.sh down` leaves nothing behind.
 
 ### Configuration and secrets
 
@@ -218,7 +247,7 @@ curl -i http://localhost:8082/health
 | answers | `200` | `{"checks":{"database":"up"},"service":"netly-budget","status":"ok"}` |
 | down, failing or slower than 2 s | `503` | `{"checks":{"database":"down"},"service":"netly-budget","status":"degraded"}` |
 
-The reason goes to the log as a warning, never into the response. `scripts/stack.sh status` calls both endpoints and exits non-zero if anything is down or degraded; nothing restarts a service for a failing `/health`. To see it:
+The reason goes to the log as a warning, never into the response. `scripts/stack.sh status` asks every process and exits non-zero if anything is down or degraded. The gateway stops sending requests to a replica whose `/health` fails, unless all of them fail: then it uses those that still answer, so cached summaries are served while the database is down. Nothing restarts a service for a failing `/health`. To see it:
 
 ```bash
 ./scripts/stack.sh db-stop
@@ -263,11 +292,11 @@ curl -s localhost:8082/metrics | grep -E '^(http_requests_total|summary_cache_ev
 
 ## Testing
 
-One command runs both services' tests against PostgreSQL:
+One command runs the tests of both services and the gateway, against PostgreSQL where they need it:
 
 ```bash
-./scripts/test.sh            # both services
-./scripts/test.sh profile    # one service: profile or budget
+./scripts/test.sh            # everything
+./scripts/test.sh profile    # one of profile, budget, gateway
 ```
 
 It needs the `.env` made by `scripts/init-env.sh` and the PostgreSQL binaries. The script starts the project's PostgreSQL (`stack.sh db-start`) if it is not running, recreates the empty `netly_profile_test` and `netly_budget_test` databases, so every run starts from the same state and applies all migrations, and runs `swift test` in each service with coverage on (see [Coverage](#coverage)). A failing test makes the script, and so the CI step, exit non-zero. The tests are also what CI runs on every push.
@@ -278,14 +307,11 @@ Without the database variables, `swift test` inside a service directory runs eve
 
 | Service | Tests |
 | ------- | ----- |
-| Profile Service | 59 |
-| Budget Service | 113 |
+| Profile Service | 69 |
+| Budget Service | 133 |
+| Gateway | 10 |
 
-The counts include the tests added for the health check, the JSON logs, the request id, the metrics and the configuration (`HOST`, `JWT_SECRET`, `LOG_LEVEL`); the CI log of every run shows them. The three kinds below are as they were counted in PR5.
-
-- Unit, no network or database: Profile 14, Budget 24
-- API through the framework's test client: Profile 11, Budget 52
-- API and repositories against PostgreSQL: Profile 6, Budget 10
+The counts include the tests added for the health check, the JSON logs, the request id, the metrics and the configuration (`HOST`, `JWT_SECRET`, `LOG_LEVEL`); the CI log of every run shows them. The gateway is tested against small real HTTP servers: balancing, unready replicas, a refused connection, the rule that a sent `POST` is never repeated, a request target that tries to reach another host.
 
 Unit tests cover the business rules: email normalization and format, the 15-minute token, the rate limiter window, money and text validation, the savings-goal rules (saved amount within the target, a past target date checked only when it changes, priority 1 to 10), the monthly equivalents and partial updates. API tests pair a success with a failure for every operation: registration, login, roles, CRUD of each budget resource, goal contributions, a missing, forged or expired token on every protected route, and the error format. The summary cache is tested with a counting repository (a hit within the TTL reads nothing), an injected clock (expiry), every kind of write (invalidation), two users (isolation) and a repository that fails, hangs or ignores cancellation (failures are not cached, `503` after the limit instead of a hang).
 
@@ -297,18 +323,19 @@ Unit tests cover the business rules: email normalization and format, the 15-minu
 
 ### Coverage
 
-`scripts/test.sh` measures it on every run, CI included: `swift test --enable-code-coverage`, then the coverage of each service's own `Sources/` (not tests, not dependencies) from the JSON that `swift test --show-codecov-path` names, one line per file and the totals, in `coverage/<service>-service.txt` (git-ignored). Measured on 2026-12-08 at the 172 tests (59 + 113), database suites included:
+`scripts/test.sh` measures it on every run, CI included: `swift test --enable-code-coverage`, then the coverage of each service's own `Sources/` (not tests, not dependencies) from the JSON that `swift test --show-codecov-path` names, one line per file and the totals, in `coverage/<package>.txt` (git-ignored). Measured on 2026-12-23, database suites included:
 
 | Service | Lines | Functions | Regions |
 | ------- | ----- | --------- | ------- |
-| Profile Service | 92.1% (738 of 801) | 88.1% | 84.6% |
-| Budget Service | 93.2% (1714 of 1840) | 90.7% | 87.2% |
+| Profile Service | 94% (1106 of 1176) | 90.1% | 88.1% |
+| Budget Service | 93.2% (2068 of 2218) | 90.3% | 87% |
+| Gateway | 63.5% (226 of 356) | 51.7% | 60% |
 
 In PR5 (2026-11-10 and 2026-11-18, 31 and 86 tests) it was 87.9% and 92.7% of lines.
 
 Where coverage is low, and why:
 
-- **Entry points: 0%.** `Entrypoint.swift` (Profile) and `App.swift` (Budget) parse the command line and start the server; tests build the application directly. They are exercised every time `scripts/stack.sh up` starts the services.
+- **Entry points: 0%.** `Entrypoint.swift` (Profile) and `App.swift` (Budget, gateway) read the settings and start the server; tests build the application directly. In the small gateway this and the unused log handler weigh more, hence its lower total. They are exercised every time `scripts/stack.sh up` starts the services.
 - **`MakeAdminCommand.swift`: 0%.** The console command that grants `admin` is checked by hand (`docs/auth-check.md`); the role check it enables is tested through `adminListsUsersAfterPromotion`.
 - **`CreateUsers.swift`: 85%.** The migration is applied to the freshly created test database, but its `revert` is never called; Budget Service, by contrast, tests its migration rollback (`rollbackRevertsOnlyTheNewestMigration`).
 - **`GoalContributionRepository.swift`: 79%.** The database test covers the two-step transaction and its rollback, but not listing contributions from PostgreSQL; that endpoint is tested only against the in-memory repository. A database test for `GET /goals/{id}/contributions` is the next one to add.
@@ -326,11 +353,11 @@ The API was checked against the OWASP API Security Top 10: parameterized queries
 
 | Step | What it does |
 | ---- | ------------ |
-| Install dependencies | `swift package resolve` for both services |
+| Install dependencies | `swift package resolve` for both services and the gateway |
 | Lint | `swift format lint --strict` over the sources and tests |
-| Test | `./scripts/test.sh`: both services against PostgreSQL on the runner, a failing test fails the job before the build |
-| Build | `./scripts/build.sh`: the release binaries of both services |
-| Deploy check | `./scripts/stack.sh up` then `./scripts/smoke.sh`; the logs are printed on failure and `stack.sh down` always runs |
+| Test | `./scripts/test.sh`: every package, with PostgreSQL on the runner, a failing test fails the job before the build |
+| Build | `./scripts/build.sh`: the release binaries |
+| Deploy check | `./scripts/stack.sh up`, `./scripts/smoke.sh`, then `./scripts/rollout-check.sh` (without the self-healing part, which needs `launchd`); the logs are printed on failure and `stack.sh down` always runs |
 
 Before them, the job checks out the code, installs the Swift 6.4.3 toolchain from swift.org and makes sure the PostgreSQL binaries are there; it creates its own `.env` with `scripts/init-env.sh`, so the repository needs no GitHub secrets.
 
@@ -338,7 +365,7 @@ The lint settings are in [`.swift-format`](.swift-format): the swift-format defa
 
 ```bash
 swift format lint --strict --recursive \
-  services/profile-service/Sources services/profile-service/Tests services/budget-service/Sources services/budget-service/Tests
+  services/*/Sources services/*/Tests
 ```
 
 Replace `lint --strict` with `--in-place` to apply the formatting.
@@ -372,10 +399,11 @@ netly/
 │   └── architecture.png
 ├── scripts/
 │   ├── init-env.sh              creates .env with generated secrets
-│   ├── build.sh                 resolves dependencies, builds both release binaries into .run/bin
-│   ├── stack.sh                 up/down/status/db-start/db-stop/reset: PostgreSQL, migrations, both services
+│   ├── build.sh                 builds release binaries into .run/releases
+│   ├── stack.sh                 up/down/status/scale/rollout/rollback/db-start/db-stop/reset
 │   ├── test.sh                  runs every test against the _test databases
 │   ├── smoke.sh                 end-to-end check of the running stack
+│   ├── rollout-check.sh         scaling, self-healing and a rolling update under load
 │   ├── seed.sh                  demo accounts and records for the defence
 │   ├── dev-token.sh             issues a development JWT for Budget Service alone
 │   └── demo-auth.sh             register, log in and call both services

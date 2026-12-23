@@ -617,7 +617,7 @@ Cache rules:
 - Creating, updating or deleting a subscription, debt or goal, and adding a goal contribution, drop the caller's cached summary before that write answers, so the next read is a `MISS` with fresh figures. Another user's writes do not affect it. A write that is rejected (`404`, `409`, `422`) changes nothing and keeps the cache.
 - A failed computation is never cached. A read that fails answers `500 internal_error`; if the reads have not finished 5 seconds after the miss, for example because the database is down or stalled, the answer is `503 service_unavailable` (the abandoned reads are not guaranteed to stop). A still-valid cached summary is served even then.
 - Concurrent misses of one user are not coalesced: N simultaneous requests compute and store N times (N x 3 reads).
-- The cache lives in one process: with several instances each has its own, so a figure can be up to the TTL old on an instance that did not see the write.
+- Each replica has its own cache. A write on one replica makes PostgreSQL notify the others (`LISTEN`/`NOTIFY`, migration 003), and each drops that user's entry; until the notification arrives, a few milliseconds, another replica can still answer with the old figures. A replica that lost its database connection clears its whole cache once it is connected again.
 
 #### Get the summary
 
