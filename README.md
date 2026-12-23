@@ -6,7 +6,7 @@
 
 Personal finance: income, mandatory expenses, subscriptions, debts and savings goals. Netly converts income of different periodicity into a monthly equivalent, computes the free balance and distributes it across goals by priority.
 
-This repository is the backend: two microservices written in Swift and a small gateway in front of the replicas of one of them. There is no client application here; the API is called with `curl` or any HTTP client. What is not built yet is listed under [Planned](#planned).
+This repository is the backend, two microservices written in Swift and a small gateway in front of the replicas of one of them, and a small [iOS client](#ios-client) that logs in and shows the budget summary. Everything else in the API is called with `curl` or any HTTP client. What is not built yet is listed under [Planned](#planned).
 
 The business problem, user stories with acceptance criteria and the decomposition into microservices: [`docs/requirements.md`](docs/requirements.md).
 
@@ -31,6 +31,7 @@ The services make one synchronous call, in one direction only: to answer `GET /a
 | Profile Service  | Vapor, Fluent, JWT                           | Swift    | PostgreSQL |
 | Budget Service   | Hummingbird, PostgresNIO, postgres-migrations | Swift   | PostgreSQL |
 | Gateway          | Hummingbird, AsyncHTTPClient                 | Swift    | —          |
+| iOS client       | SwiftUI, URLSession                          | Swift    | —          |
 | Runtime          | Native release binaries, `scripts/stack.sh`  | —        | —          |
 
 The framework choice for each service is justified in [`docs/requirements.md`](docs/requirements.md). In short: Profile Service works with a connected relational model and is responsible for authentication, so it uses the full-featured Vapor with its ORM and JWT module. Budget Service has a flat data model and a mostly computational workload, so it uses the minimalistic Hummingbird with the PostgresNIO driver directly. This is the same contrast as Django versus Flask in the Python ecosystem.
@@ -290,6 +291,16 @@ jq -R 'fromjson? | select(.level == "error" or .level == "warning")' .run/logs/b
 curl -s localhost:8082/metrics | grep -E '^(http_requests_total|summary_cache_events_total)'
 ```
 
+## iOS client
+
+`ios/` is a SwiftUI app for iOS 18 and newer: it logs in at Profile Service, then shows the free balance, the deficit, the monthly income and commitments and how far the money reaches for each goal, from `GET /api/v1/summary` through the gateway. Records are created through the API; the app does not edit them. The token is kept in memory only, so a restart of the app asks to log in again.
+
+1. Start the system and load the demo data: `./scripts/stack.sh up`, `./scripts/seed.sh`.
+2. Open `ios/Netly.xcodeproj` in Xcode, choose an iPhone simulator and run it (Cmd+R). The simulator shares the network of the Mac, so the app calls `localhost`; on a real iPhone these addresses do not work.
+3. Log in as `demo.user@netly.kz` with the password from `scripts/seed.sh`.
+
+The tests run in the simulator with Cmd+U: `NetlyTests` checks the requests, the decoding and the error messages without a server, `NetlyUITests` logs in to the running system and is skipped when it is not up. The project file is generated from `ios/project.yml` by [XcodeGen](https://github.com/yonaskolb/XcodeGen) and committed, so XcodeGen is needed only to change the project itself.
+
 ## Testing
 
 One command runs the tests of both services and the gateway, against PostgreSQL where they need it:
@@ -310,6 +321,7 @@ Without the database variables, `swift test` inside a service directory runs eve
 | Profile Service | 69 |
 | Budget Service | 133 |
 | Gateway | 10 |
+| iOS client | 7, in the simulator: 5 of the API calls, 2 of the interface ([iOS client](#ios-client)) |
 
 The counts include the tests added for the health check, the JSON logs, the request id, the metrics and the configuration (`HOST`, `JWT_SECRET`, `LOG_LEVEL`); the CI log of every run shows them. The gateway is tested against small real HTTP servers: balancing, unready replicas, a refused connection, the rule that a sent `POST` is never repeated, a request target that tries to reach another host.
 
@@ -354,25 +366,25 @@ The API was checked against the OWASP API Security Top 10: parameterized queries
 | Step | What it does |
 | ---- | ------------ |
 | Install dependencies | `swift package resolve` for both services and the gateway |
-| Lint | `swift format lint --strict` over the sources and tests |
+| Lint | `swift format lint --strict` over the sources and tests, the iOS client included |
 | Test | `./scripts/test.sh`: every package, with PostgreSQL on the runner, a failing test fails the job before the build |
 | Build | `./scripts/build.sh`: the release binaries |
 | Deploy check | `./scripts/stack.sh up`, `./scripts/smoke.sh`, then `./scripts/rollout-check.sh` (without the self-healing part, which needs `launchd`); the logs are printed on failure and `stack.sh down` always runs |
 
-Before them, the job checks out the code, installs the Swift 6.4.3 toolchain from swift.org and makes sure the PostgreSQL binaries are there; it creates its own `.env` with `scripts/init-env.sh`, so the repository needs no GitHub secrets.
+Before them, the job checks out the code, installs the Swift 6.4.3 toolchain from swift.org and makes sure the PostgreSQL binaries are there; it creates its own `.env` with `scripts/init-env.sh`, so the repository needs no GitHub secrets. The runner is Linux, so the iOS client is only linted there; it is built and tested on a Mac.
 
 The lint settings are in [`.swift-format`](.swift-format): the swift-format defaults with 4 spaces and 160 columns. Two default rules are off (JSON cannot hold the reason, so it is here): `DontRepeatTypeInStaticProperties` would rename `APIError.internalError`, and `OnlyOneTrailingClosureArgument` rejects the way VaporTesting requests are written. To run the same lint locally:
 
 ```bash
 swift format lint --strict --recursive \
-  services/*/Sources services/*/Tests
+  services/*/Sources services/*/Tests ios
 ```
 
 Replace `lint --strict` with `--in-place` to apply the formatting.
 
 ## Planned
 
-- **iOS client** (SwiftUI).
+- **iOS client:** entering income, expenses, subscriptions, debts and goals in the app.
 - **Spending Service:** actual spending and the daily map, which matches a purchase to a place on the user's route. There is no code for it yet.
 - **Refresh tokens** with revocation.
 
@@ -407,6 +419,7 @@ netly/
 │   ├── seed.sh                  demo accounts and records for the defence
 │   ├── dev-token.sh             issues a development JWT for Budget Service alone
 │   └── demo-auth.sh             register, log in and call both services
+├── ios/                         SwiftUI client: login and the budget summary, with its tests
 ├── services/
 │   ├── profile-service/
 │   ├── budget-service/

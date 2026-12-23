@@ -1,0 +1,501 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1C8DFE28E067498BF7D5BEE6 /* NetlyAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C642CA306912362ED5D8891 /* NetlyAPITests.swift */; };
+		214E0E3EEFEA50B73ABBBC02 /* SummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAC0E84B6F046402B6383844 /* SummaryView.swift */; };
+		28F6A7F9D17E79BA40CB83B8 /* NetlyAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BDD93AD3AD4AD8E24141792 /* NetlyAPI.swift */; };
+		36B2CE13B72C7C9CB14E7D1A /* NetlyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFB36C24D539EEB8A18742A /* NetlyApp.swift */; };
+		44A21F90BDE8DD9DCA9E5BD0 /* LoginFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DBD2A25D3A25753FB49C45E /* LoginFlowTests.swift */; };
+		7B75C6BA95D2DD1C7962531C /* BudgetSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C18EA64CC86F01DBA10EC22 /* BudgetSummary.swift */; };
+		EC2EC72629BEB8ADB1D938DC /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22550F18B68D9C2CDBA06B5A /* LoginView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6E07660F41AEC5A8425A012F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 15371F86F80FC15F8E2D58BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0B73D3F91FE5A43A7862C22C;
+			remoteInfo = Netly;
+		};
+		7560F1B1CE71FCBCAB84EA60 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 15371F86F80FC15F8E2D58BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0B73D3F91FE5A43A7862C22C;
+			remoteInfo = Netly;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		000314A275DEAD0D9E0BF612 /* NetlyTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NetlyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1BDD93AD3AD4AD8E24141792 /* NetlyAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetlyAPI.swift; sourceTree = "<group>"; };
+		1C642CA306912362ED5D8891 /* NetlyAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetlyAPITests.swift; sourceTree = "<group>"; };
+		22550F18B68D9C2CDBA06B5A /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		3096952DADB09F586F0BB67B /* NetlyUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NetlyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C18EA64CC86F01DBA10EC22 /* BudgetSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetSummary.swift; sourceTree = "<group>"; };
+		6DBD2A25D3A25753FB49C45E /* LoginFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginFlowTests.swift; sourceTree = "<group>"; };
+		7EED6815E8B112A91C2B580B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		BE1FF556BEA9E07ADD4045DD /* Netly.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Netly.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CFFB36C24D539EEB8A18742A /* NetlyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetlyApp.swift; sourceTree = "<group>"; };
+		DAC0E84B6F046402B6383844 /* SummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2745CCD682EAE38EF7C3DDCC /* Netly */ = {
+			isa = PBXGroup;
+			children = (
+				5C18EA64CC86F01DBA10EC22 /* BudgetSummary.swift */,
+				7EED6815E8B112A91C2B580B /* Info.plist */,
+				22550F18B68D9C2CDBA06B5A /* LoginView.swift */,
+				1BDD93AD3AD4AD8E24141792 /* NetlyAPI.swift */,
+				CFFB36C24D539EEB8A18742A /* NetlyApp.swift */,
+				DAC0E84B6F046402B6383844 /* SummaryView.swift */,
+			);
+			path = Netly;
+			sourceTree = "<group>";
+		};
+		38CE6ECBB017482E7AF1AB56 /* NetlyTests */ = {
+			isa = PBXGroup;
+			children = (
+				1C642CA306912362ED5D8891 /* NetlyAPITests.swift */,
+			);
+			path = NetlyTests;
+			sourceTree = "<group>";
+		};
+		6B00D1E852CF999AE062A2FB /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BE1FF556BEA9E07ADD4045DD /* Netly.app */,
+				000314A275DEAD0D9E0BF612 /* NetlyTests.xctest */,
+				3096952DADB09F586F0BB67B /* NetlyUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B0A8078B827815120ECF3519 = {
+			isa = PBXGroup;
+			children = (
+				2745CCD682EAE38EF7C3DDCC /* Netly */,
+				38CE6ECBB017482E7AF1AB56 /* NetlyTests */,
+				F6A47A851363ACEAE87959A8 /* NetlyUITests */,
+				6B00D1E852CF999AE062A2FB /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F6A47A851363ACEAE87959A8 /* NetlyUITests */ = {
+			isa = PBXGroup;
+			children = (
+				6DBD2A25D3A25753FB49C45E /* LoginFlowTests.swift */,
+			);
+			path = NetlyUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0B73D3F91FE5A43A7862C22C /* Netly */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 358A9F495C5354D0AACDC617 /* Build configuration list for PBXNativeTarget "Netly" */;
+			buildPhases = (
+				213CA388647414BF2BB3767E /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Netly;
+			packageProductDependencies = (
+			);
+			productName = Netly;
+			productReference = BE1FF556BEA9E07ADD4045DD /* Netly.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8C0DC478D54218439FD1514D /* NetlyTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7094D32444237827E06F6A97 /* Build configuration list for PBXNativeTarget "NetlyTests" */;
+			buildPhases = (
+				0197362F7D11341EFCD1E259 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F620A5379160AE5CC46C3244 /* PBXTargetDependency */,
+			);
+			name = NetlyTests;
+			packageProductDependencies = (
+			);
+			productName = NetlyTests;
+			productReference = 000314A275DEAD0D9E0BF612 /* NetlyTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		FF95D73BA2F7B05A0AD2D565 /* NetlyUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9A5FA1CA0446A728A9CCB693 /* Build configuration list for PBXNativeTarget "NetlyUITests" */;
+			buildPhases = (
+				6745063FCFA036A2B9918123 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0FB6315D9AED15237929CF88 /* PBXTargetDependency */,
+			);
+			name = NetlyUITests;
+			packageProductDependencies = (
+			);
+			productName = NetlyUITests;
+			productReference = 3096952DADB09F586F0BB67B /* NetlyUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		15371F86F80FC15F8E2D58BD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					FF95D73BA2F7B05A0AD2D565 = {
+						TestTargetID = 0B73D3F91FE5A43A7862C22C;
+					};
+				};
+			};
+			buildConfigurationList = 0E9548B60C7DA35C20E345AE /* Build configuration list for PBXProject "Netly" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = B0A8078B827815120ECF3519;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6B00D1E852CF999AE062A2FB /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0B73D3F91FE5A43A7862C22C /* Netly */,
+				8C0DC478D54218439FD1514D /* NetlyTests */,
+				FF95D73BA2F7B05A0AD2D565 /* NetlyUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0197362F7D11341EFCD1E259 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1C8DFE28E067498BF7D5BEE6 /* NetlyAPITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		213CA388647414BF2BB3767E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B75C6BA95D2DD1C7962531C /* BudgetSummary.swift in Sources */,
+				EC2EC72629BEB8ADB1D938DC /* LoginView.swift in Sources */,
+				28F6A7F9D17E79BA40CB83B8 /* NetlyAPI.swift in Sources */,
+				36B2CE13B72C7C9CB14E7D1A /* NetlyApp.swift in Sources */,
+				214E0E3EEFEA50B73ABBBC02 /* SummaryView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6745063FCFA036A2B9918123 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				44A21F90BDE8DD9DCA9E5BD0 /* LoginFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0FB6315D9AED15237929CF88 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0B73D3F91FE5A43A7862C22C /* Netly */;
+			targetProxy = 6E07660F41AEC5A8425A012F /* PBXContainerItemProxy */;
+		};
+		F620A5379160AE5CC46C3244 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0B73D3F91FE5A43A7862C22C /* Netly */;
+			targetProxy = 7560F1B1CE71FCBCAB84EA60 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		182F1228D5635B34BD744C99 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kz.netly.NetlyUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Netly;
+			};
+			name = Release;
+		};
+		390767A6D60724998FF506B4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kz.netly.NetlyUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Netly;
+			};
+			name = Debug;
+		};
+		39B96C339300D853D8E47BAF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Netly/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kz.netly.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		74650CAE1BB8CE4805FC2C00 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kz.netly.NetlyTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Netly.app/Netly";
+			};
+			name = Debug;
+		};
+		AE778A300BF9007530C1019F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		D41DA12F29DC927083C97B04 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Netly/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kz.netly.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		D882CADF2560D4D56BF49DCB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		FE567578DED2B55D8C67AE55 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kz.netly.NetlyTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Netly.app/Netly";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0E9548B60C7DA35C20E345AE /* Build configuration list for PBXProject "Netly" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE778A300BF9007530C1019F /* Debug */,
+				D882CADF2560D4D56BF49DCB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		358A9F495C5354D0AACDC617 /* Build configuration list for PBXNativeTarget "Netly" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				39B96C339300D853D8E47BAF /* Debug */,
+				D41DA12F29DC927083C97B04 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7094D32444237827E06F6A97 /* Build configuration list for PBXNativeTarget "NetlyTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				74650CAE1BB8CE4805FC2C00 /* Debug */,
+				FE567578DED2B55D8C67AE55 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9A5FA1CA0446A728A9CCB693 /* Build configuration list for PBXNativeTarget "NetlyUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				390767A6D60724998FF506B4 /* Debug */,
+				182F1228D5635B34BD744C99 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 15371F86F80FC15F8E2D58BD /* Project object */;
+}

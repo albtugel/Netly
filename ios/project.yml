@@ -1,0 +1,53 @@
+# Source of Netly.xcodeproj: after a change here run `xcodegen` in this folder.
+name: Netly
+options:
+  bundleIdPrefix: kz.netly
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Netly:
+    type: application
+    platform: iOS
+    sources: [Netly]
+    info:
+      path: Netly/Info.plist
+      properties:
+        CFBundleDisplayName: Netly
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        # The API runs on this Mac without TLS; plain HTTP stays forbidden for every other host.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: kz.netly.app
+        TARGETED_DEVICE_FAMILY: "1"
+  NetlyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [NetlyTests]
+    dependencies: [target: Netly]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  NetlyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [NetlyUITests]
+    dependencies: [target: Netly]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Netly:
+    build:
+      targets:
+        Netly: all
+    test:
+      targets: [NetlyTests, NetlyUITests]

@@ -51,7 +51,7 @@ jobs:
           swift format lint --strict --recursive
           services/profile-service/Sources services/profile-service/Tests
           services/budget-service/Sources services/budget-service/Tests
-          services/gateway/Sources services/gateway/Tests
+          services/gateway/Sources services/gateway/Tests ios
 
       - name: Create .env with throwaway secrets
         run: ./scripts/init-env.sh
