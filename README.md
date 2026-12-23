@@ -4,11 +4,9 @@
 
 ## Domain
 
-Personal finance: tracking income, mandatory expenses, subscriptions, debts, actual spending and savings goals. The app converts income of different periodicity into a monthly equivalent, computes the free balance and distributes it across goals by priority.
+Personal finance: income, mandatory expenses, subscriptions, debts and savings goals. Netly converts income of different periodicity into a monthly equivalent, computes the free balance and distributes it across goals by priority.
 
-On top of the budget plan, Netly shows the user's route for the day on a map together with the amount spent at each place.
-
-The client is an iOS app built with SwiftUI. The backend consists of three independent microservices written in Swift.
+This repository is the backend: two microservices written in Swift and a small gateway in front of the replicas of one of them. There is no client application here; the API is called with `curl` or any HTTP client. What is not built yet is listed under [Planned](#planned).
 
 The business problem, user stories with acceptance criteria and the decomposition into microservices: [`docs/requirements.md`](docs/requirements.md).
 
@@ -16,64 +14,26 @@ The business problem, user stories with acceptance criteria and the decompositio
 
 ![Netly architecture](docs/architecture.png)
 
-> The diagram currently shows Profile Service and Budget Service. `spending-service` is described below and will be added to the diagram along with its implementation.
+The client logs in to Profile Service and gets a JWT. With it, it calls Profile Service and, through the gateway, Budget Service, which verifies the signature with the shared `JWT_SECRET` (HS256, at least 32 bytes; both services refuse to start otherwise). The token carries the user id in `sub`, the role and a 15-minute expiry.
 
-The client talks to all three services directly over HTTPS. Authentication is based on JWT: the token is issued by Profile Service, while Budget Service and Spending Service verify its signature with a shared secret. The token is signed with HS256, carries the user id in `sub` and an expiry in `exp`; the shared `JWT_SECRET` is required and at least 32 bytes long, and both services refuse to start otherwise. The databases live on the internal network and are not reachable from outside.
+The services make one synchronous call, in one direction only: to answer `GET /api/v1/summary`, Budget Service asks Profile Service for the monthly income and mandatory expenses (`GET /api/v1/users/me/baseline`) with the user's own token. If Profile Service does not answer within 2 seconds, the summary is still returned, with `budgetStatus: "unknown"`. There are no reverse calls and no cycles.
 
-The system contains a single synchronous call, in one direction only: Budget Service asks Profile Service for the monthly income and mandatory expenses. There are no reverse calls and no cycles.
-
-Spending Service neither calls other services nor is called by them, and location data never leaves its own database.
-
-| Service            | Responsibility                                                          | Port |
-| ------------------ | ----------------------------------------------------------------------- | ---- |
-| `profile-service`  | Authentication, onboarding, income sources, mandatory expenses          | 8081 |
-| `budget-service`   | Subscriptions, debts, goals, free-balance calculation                   | 8082 |
-| `spending-service` | Actual spending, route, matching purchases to places, daily map         | 8083 |
-
-## Daily Spending Map (planned)
-
-### What the user sees
-
-- The route line for the day.
-- Pins at the places where money was spent; the pin size is proportional to the amount.
-- Tapping a pin shows the merchant, the time and the amount.
-- A daily total broken down by category.
-
-### Where the spending data comes from
-
-- **Apple Pay.** A Shortcuts automation (the `Transaction` trigger, `Wallet` on newer iOS versions) invokes the `Add Expense` App Intent and passes the amount and the merchant name; the app records the time. Third-party apps have no direct access to Apple Pay history: FinanceKit is available only in the United States and the United Kingdom.
-- **Manual entry.** For QR payments, transfers, cash and plastic-card payments.
-
-### Matching a purchase to a place
-
-The server looks for the visit during which the purchase was made. If there is no such visit, it takes the nearest route point in time within a 15-minute window. The match is not stored but computed when the day is requested, so it also works when a visit reaches the server later than the purchase.
-
-## Telematics Component
-
-| Link                | Implementation                                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Moving object       | The user's smartphone                                                                                             |
-| Positioning         | GNSS receiver (GPS, GLONASS) via CoreLocation                                                                      |
-| Events              | Visits, significant location changes, NFC payment events through the Wallet automation                             |
-| Communication link  | Cellular network or Wi-Fi over HTTPS; while offline, data is buffered in SwiftData and sent as a batch             |
-| Processing          | Spending Service matches purchases to the route                                                                    |
-| Output              | The daily spending map                                                                                             |
-
-Continuous GPS tracking is not used: the route is reconstructed from visits and significant location changes in order to save battery.
+| Process | Responsibility | Port |
+| ------- | -------------- | ---- |
+| `profile-service` | Accounts, roles, income sources, mandatory expenses | 8081 |
+| `gateway` | Balances requests over the Budget Service replicas | 8082 |
+| `budget-service` | Subscriptions, debts, goals, free balance; 1 to 5 replicas | from 8182, internal |
 
 ## Technology Stack
 
 | Component        | Technology                                   | Language | Storage    |
 | ---------------- | -------------------------------------------- | -------- | ---------- |
-| Client           | SwiftUI, iOS 17+, MapKit, CoreLocation, App Intents | Swift | SwiftData  |
 | Profile Service  | Vapor, Fluent, JWT                           | Swift    | PostgreSQL |
 | Budget Service   | Hummingbird, PostgresNIO, postgres-migrations | Swift   | PostgreSQL |
-| Spending Service | Hummingbird, PostgresNIO                     | Swift    | PostgreSQL |
+| Gateway          | Hummingbird, AsyncHTTPClient                 | Swift    | —          |
 | Runtime          | Native release binaries, `scripts/stack.sh`  | —        | —          |
 
 The framework choice for each service is justified in [`docs/requirements.md`](docs/requirements.md). In short: Profile Service works with a connected relational model and is responsible for authentication, so it uses the full-featured Vapor with its ORM and JWT module. Budget Service has a flat data model and a mostly computational workload, so it uses the minimalistic Hummingbird with the PostgresNIO driver directly. This is the same contrast as Django versus Flask in the Python ecosystem.
-
-Spending Service uses the same stack as Budget Service: its data model is flat (two tables), coordinates are stored as ordinary columns, and matching by time is done with ordinary SQL — PostGIS and a heavyweight ORM are not needed here.
 
 ## Getting Started
 
@@ -111,8 +71,6 @@ Requires Swift 6.4 or newer (current releases of the dependencies, such as swift
 `up` twice is harmless: what is running is left alone. `.run/` is git-ignored and survives `down`, as the named volume did before. The services find the database and each other through the addresses in `.env` (`DB_HOST`, `DB_PORT`, `PROFILE_SERVICE_URL`), never through anything written in the code. "By service name" is therefore replaced by configured host names: with one host, they are all `localhost`.
 
 Both services and PostgreSQL listen on loopback (`127.0.0.1`) only: the services bind to `HOST`, which is `127.0.0.1` by default. The system has no TLS and `/metrics` needs no token, so bind to another address only behind a TLS reverse proxy that keeps `/metrics` internal.
-
-Once Spending Service is implemented, a third process and a `netly_spending` database in the same PostgreSQL cluster will be added.
 
 ### Configuration and secrets
 
@@ -169,7 +127,7 @@ The contract is valid. The remaining warnings, the same five in each file, are e
 
 ### Database
 
-Budget Service keeps its data in the `netly_budget` PostgreSQL database: `subscriptions`, `debts`, `goals` and `goal_contributions`, with `goals` 1:N `goal_contributions` through a foreign key. Every table carries the owner's `user_id`, a logical reference to `users` in Profile Service's own `netly_profile` database: it comes from the signed JWT, and there is no foreign key across databases.
+Each service has its own PostgreSQL database. Profile Service keeps `users`, `income_sources` and `essential_expenses` in `netly_profile`. Budget Service keeps its data in `netly_budget`: `subscriptions`, `debts`, `goals` and `goal_contributions`, with `goals` 1:N `goal_contributions` through a foreign key. Every table carries the owner's `user_id`, a logical reference to `users` in Profile Service's own `netly_profile` database: it comes from the signed JWT, and there is no foreign key across databases.
 
 ![ER diagram](docs/er-diagram.png)
 
@@ -189,12 +147,12 @@ The server refuses to start while the schema is behind the code.
 
 `GET /api/v1/summary` returns what the user has to pay every month: subscriptions, debts and the contributions that active goals require. It also sets them against the income from Profile Service (see [the contract](docs/api/budget-service.md#summary--apiv1summary)). The commitments are cached in Budget Service's memory per user for `SUMMARY_CACHE_TTL_SECONDS` (default 60, at most 86400; `0` turns the cache off).
 
-**Why caching fits Netly.** The summary is the figure the iOS home screen asks for on every launch and refresh, while it changes only when the user edits a subscription, a debt or a goal, so reads far outnumber writes. One summary costs three database reads and a calculation, and a per-user entry in the service's own memory removes most of that load without adding a component such as Redis. Because every write that affects the summary drops the user's entry at once, the user never sees stale numbers after an edit; the TTL only bounds how long an entry lives.
+**Why caching fits Netly.** The summary is the figure a client asks for on every launch and refresh, while it changes only when the user edits a subscription, a debt or a goal, so reads far outnumber writes. One summary costs three database reads and a calculation, and a per-user entry in the service's own memory removes most of that load without adding a component such as Redis. Because every write that affects the summary drops the user's entry at once, the user never sees stale numbers after an edit; the TTL only bounds how long an entry lives.
 
 - **Explicit invalidation.** Creating, updating or deleting a subscription, a debt or a goal, and adding a goal contribution, drop the caller's entry; other users' entries stay.
 - **Failures are not cached.** A cache miss waits at most 5 seconds for the three reads; if they have not finished by then (for example PostgreSQL is down or stalled) the answer is `503 service_unavailable`, and a read that fails sooner answers `500 internal_error`, both in the usual error body. The abandoned reads are not guaranteed to stop. Nothing is stored, the next request tries again, and a still-valid entry is served meanwhile.
 - **Observable.** The `X-Cache: HIT` or `MISS` response header and the log lines `summary cache miss`, `hit`, `store`, `expired`, `invalidated` (with the `reason`) and `summary computation failed`, each with the `userId`.
-- **Limits.** Concurrent misses of one user are not coalesced: N simultaneous requests compute and store N times (N x 3 reads). The cache is per process. With several Budget Service instances each would have its own, so a shared store would be needed to keep them consistent.
+- **Limits.** Concurrent misses of one user are not coalesced: N simultaneous requests compute and store N times (N x 3 reads). The cache is per process. A write on one replica makes PostgreSQL notify the others (`LISTEN`/`NOTIFY`, migration 003), and each drops that user's entry; a read on another replica in the milliseconds before the notification arrives can still see the old summary. A replica that loses its database connection clears the whole cache when it reconnects.
 
 Measured on 2026-11-18 against the Docker Compose stack of that time: a miss took 4.3 ms and the next two requests 1.5 and 1.6 ms; after a `PATCH`, a `DELETE` and a contribution the next read was a miss with the new figures; with PostgreSQL stopped, a cached summary was still served and a miss answered `503` after 5.0 s without hanging the service, and the same with PostgreSQL paused (`docker pause`) on an open connection (5.0 s). The protocol with the real requests, timings and log fragments is [`docs/async-scenario.md`](docs/async-scenario.md); the contract is in [`docs/api/budget-service.md`](docs/api/budget-service.md#summary--apiv1summary).
 
@@ -215,7 +173,7 @@ Every account registers as `user`; a `role` in the request body is ignored. Gran
 #### Why JWT and not a server-side session
 
 - **No shared session store.** Budget Service checks the signature and expiry itself, with the shared `JWT_SECRET`. A session would need a store that both services query on every request (Redis or a table in Profile Service's database), which adds a component and a network hop, and breaks the rule that each service reads only its own database.
-- **No cookies, no CSRF.** The client is an iOS app that sends `Authorization: Bearer`; there is no browser cookie for a cross-site request to ride on.
+- **No cookies, no CSRF.** A client sends `Authorization: Bearer`; there is no browser cookie for a cross-site request to ride on.
 - **The role travels with the token.** `RoleGuard` decides `403` from the `role` claim without a database query.
 - **The cost is revocation.** A JWT cannot be withdrawn before `exp`, while a session can be deleted at once. The token therefore lives 15 minutes; refresh tokens with revocation are planned.
 
@@ -248,7 +206,7 @@ curl "http://localhost:8082/api/v1/goals?status=active" -H "Authorization: Beare
 ### Health check
 
 ```bash
-curl -i http://localhost:8081/          # {"health":"/health","service":"netly-profile"}, never touches the database
+curl -i http://localhost:8081/          # {"health":"/health","service":"netly-profile","version":"..."}, never touches the database
 curl -i http://localhost:8081/health
 curl -i http://localhost:8082/health
 ```
@@ -292,7 +250,7 @@ Profile Service is back at once. Budget Service needs a few seconds, longer the 
 | `http_requests_total` | counter | `method`, `route`, `status` |
 | `http_request_duration_seconds` | histogram | `method`, `route` |
 | `process_start_time_seconds` | gauge | none |
-| `summary_cache_events_total` (Budget) | counter | `event`: `hit`, `miss`, `store`, `expired`, `invalidated` |
+| `summary_cache_events_total` (Budget) | counter | `event`: `hit`, `miss`, `store`, `expired`, `invalidated`, `cleared` |
 
 Route labels are templates (`/api/v1/goals/{id}` in Budget, `:id` style in Profile). The values live in the process and restart from zero with it. No Prometheus server is part of the stack.
 
@@ -385,6 +343,12 @@ swift format lint --strict --recursive \
 
 Replace `lint --strict` with `--in-place` to apply the formatting.
 
+## Planned
+
+- **iOS client** (SwiftUI).
+- **Spending Service:** actual spending and the daily map, which matches a purchase to a place on the user's route. There is no code for it yet.
+- **Refresh tokens** with revocation.
+
 ## Repository Layout
 
 ```
@@ -400,7 +364,7 @@ netly/
 │   ├── auth-check.md            access by role, checked against the running services
 │   ├── security-checklist.md    OWASP API checks, the rate-limit fix before and after
 │   ├── requirements.md          business problem, user stories, decomposition
-│   ├── database.md              Budget Service schema, constraints, indexes, migrations
+│   ├── database.md              schema of both databases, constraints, indexes, migrations
 │   ├── er-diagram.svg / .png     ER diagram drawn from the mermaid block in database.md (column, type, key)
 │   ├── verification.md          API checked against PostgreSQL and across restarts
 │   ├── budget-layers.svg / .png  Budget Service layers
@@ -418,7 +382,7 @@ netly/
 ├── services/
 │   ├── profile-service/
 │   ├── budget-service/
-│   └── spending-service/        (planned)
+│   └── gateway/                 balances requests over the Budget Service replicas
 ├── .env.example                 every environment variable; the secrets are empty
 ├── .swift-format                lint settings
 └── README.md

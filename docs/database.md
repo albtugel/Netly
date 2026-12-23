@@ -1,26 +1,46 @@
-# Схема данных Budget Service
+# Схема данных Netly
 
-СУБД: PostgreSQL 16, база `netly_budget`. Схема описана миграциями в [`services/budget-service/Sources/App/Database/Migrations`](../services/budget-service/Sources/App/Database/Migrations) и создаётся командой `App migrate`, вручную через SQL-консоль ничего не меняется.
+СУБД: PostgreSQL 16, у каждого сервиса своя база: `netly_profile` у Profile Service и `netly_budget` у Budget Service. Схемы описаны миграциями ([Profile](../services/profile-service/Sources/App/Migrations), [Budget](../services/budget-service/Sources/App/Database/Migrations)), вручную через SQL-консоль ничего не меняется.
 
 ## ER-диаграмма
 
-![ER-диаграмма netly_budget](er-diagram.png)
+![ER-диаграмма netly_profile и netly_budget](er-diagram.png)
 
 Исходник диаграммы, который GitHub отображает и как текст:
 
 ```mermaid
 erDiagram
+    users ||--o{ income_sources : "user_id (FK)"
+    users ||--o{ essential_expenses : "user_id (FK)"
     users ||..o{ subscriptions : "user_id (без FK)"
     users ||..o{ debts : "user_id (без FK)"
     users ||..o{ goals : "user_id (без FK)"
     goals ||--o{ goal_contributions : "goal_id (FK)"
 
-    users["users — Profile Service, база netly_profile"] {
+    users {
         uuid id PK "передается в JWT как sub"
         text email "NOT NULL; UNIQUE; логин"
         text password_hash "NOT NULL; bcrypt-хеш, не сам пароль"
         text role "NOT NULL; DEFAULT user; user | admin"
         timestamptz created_at "NOT NULL; DEFAULT now(); дата регистрации"
+    }
+
+    income_sources {
+        uuid id PK
+        uuid user_id FK "NOT NULL; REFERENCES users(id) ON DELETE CASCADE"
+        text name "NOT NULL; 1-100 символов"
+        text pay_period "NOT NULL; hourly | daily | weekly | monthly | fixed"
+        numeric rate "NOT NULL; NUMERIC(12,2); > 0"
+        numeric units_per_week "NULL; часы или дни в неделю, только для hourly и daily"
+        boolean is_regular "NOT NULL; DEFAULT true"
+        timestamptz created_at "NOT NULL; DEFAULT now()"
+        timestamptz updated_at "NOT NULL; DEFAULT now()"
+    }
+
+    essential_expenses {
+        uuid user_id PK,FK "NOT NULL; REFERENCES users(id) ON DELETE CASCADE"
+        text category PK "NOT NULL; rent | food | utilities | transport"
+        numeric amount "NOT NULL; NUMERIC(12,2); >= 0"
     }
 
     subscriptions {
@@ -66,7 +86,7 @@ erDiagram
     }
 ```
 
-Связь `goals` → `goal_contributions` — один ко многим: у цели может быть сколько угодно пополнений, каждое пополнение принадлежит ровно одной цели. Это единственный внешний ключ схемы.
+Связь `goals` → `goal_contributions` — один ко многим: у цели может быть сколько угодно пополнений, каждое пополнение принадлежит ровно одной цели. В базе Profile Service внешними ключами связаны `income_sources` и `essential_expenses` с `users`: они удаляются вместе с аккаунтом.
 
 `user_id` в `subscriptions`, `debts` и `goals` ссылается на пользователя. Таблица `users` принадлежит Profile Service и хранится в его базе `netly_profile`, а у каждого микросервиса своя база, поэтому на диаграмме `users` — внешняя сущность, а связи с ней нарисованы пунктиром. Внешнего ключа на пользователя нет и быть не может: PostgreSQL не ссылается на таблицы другой базы. `user_id` берётся из поля `sub` подписанного JWT, так что ссылочную целостность между сервисами обеспечивает подпись токена, а не СУБД.
 
@@ -155,11 +175,36 @@ Email хранится приведённым к нижнему регистру
 
 `ON DELETE CASCADE`: история пополнений не имеет смысла без цели, поэтому удаление цели удаляет и её пополнения.
 
+### `income_sources` — источники дохода (Profile Service)
+
+| Поле             | Тип            | Ограничения                                                              |
+| ---------------- | -------------- | ------------------------------------------------------------------------ |
+| `id`             | `UUID`         | PK                                                                       |
+| `user_id`        | `UUID`         | NOT NULL, FK → `users.id`, ON DELETE CASCADE                             |
+| `name`           | `TEXT`         | NOT NULL, 1–100 символов                                                 |
+| `pay_period`     | `TEXT`         | NOT NULL; `hourly`, `daily`, `weekly`, `monthly` или `fixed`             |
+| `rate`           | `NUMERIC(12,2)` | NOT NULL, > 0; ставка за час, день, неделю или месяц                    |
+| `units_per_week` | `NUMERIC(5,2)` | часы (до 168) или дни (до 7) в неделю; обязателен для `hourly` и `daily`, для остальных NULL |
+| `is_regular`     | `BOOLEAN`      | NOT NULL, DEFAULT `true`; нерегулярный доход не входит в гарантированный |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()`                                       |
+
+Месячный доход не хранится, а считается при чтении: для почасовой и подневной оплаты ставка × `units_per_week` × 52 / 12, для недельной — ставка × 52 / 12.
+
+### `essential_expenses` — обязательные расходы (Profile Service)
+
+| Поле       | Тип             | Ограничения                                          |
+| ---------- | --------------- | ---------------------------------------------------- |
+| `user_id`  | `UUID`          | FK → `users.id`, ON DELETE CASCADE; часть PK         |
+| `category` | `TEXT`          | `rent`, `food`, `utilities` или `transport`; часть PK |
+| `amount`   | `NUMERIC(12,2)` | NOT NULL, ≥ 0; сумма в месяц                         |
+
+Составной первичный ключ `(user_id, category)` не даёт завести категорию дважды.
+
 ## Ограничения целостности
 
-- **Первичные ключи** — `UUID` во всех таблицах. Идентификаторы генерирует сервис, поэтому их нельзя перебрать по порядку, как `SERIAL`.
-- **Внешний ключ** `goal_contributions.goal_id → goals.id`: пополнение не может ссылаться на несуществующую цель.
-- **NOT NULL** — на всех полях, кроме необязательного комментария `goal_contributions.note`.
+- **Первичные ключи** — `UUID` во всех таблицах, кроме `essential_expenses` с составным ключом. Идентификаторы генерирует сервис, поэтому их нельзя перебрать по порядку, как `SERIAL`.
+- **Внешние ключи:** `goal_contributions.goal_id → goals.id`, `income_sources.user_id → users.id`, `essential_expenses.user_id → users.id`. Запись не может ссылаться на несуществующую цель или пользователя.
+- **NOT NULL** — на всех полях, кроме необязательного комментария `goal_contributions.note` и `income_sources.units_per_week`.
 - **UNIQUE** `subscriptions (user_id, lower(name))`: одна и та же подписка, заведённая дважды, удвоила бы её стоимость в месячном бюджете — ровно ту ошибку, от которой приложение защищает пользователя. Регистр не учитывается, чтобы `Netflix` и `netflix` считались одной подпиской. Нарушение возвращается клиенту как `409 Conflict`.
 - **CHECK** повторяют правила API: суммы положительны, перечислимые поля принимают только допустимые значения, `saved_amount` не превышает `target_amount`. Если ошибка в коде пропустит неверное значение мимо валидации, база его не примет.
 
@@ -175,6 +220,7 @@ Email хранится приведённым к нижнему регистру
 | `goal_contributions_goal_created_idx` | 1      | `GET /goals/{id}/contributions` и каскадное удаление по `goal_id` (PostgreSQL не создаёт индекс под внешний ключ сам) |
 | `subscriptions_user_name_key`       | 1        | Уникальный индекс, реализует ограничение UNIQUE                   |
 | `goals_user_status_idx`             | 2        | `GET /goals?status=active`                                        |
+| `income_sources_user_created_idx` (Profile Service) | profile 2 | `GET /income-sources` и сумма доходов в `GET /users/me/baseline` |
 | `users_email_key` (Profile Service) | profile 1 | `POST /auth/login`: `WHERE email = $1`; заодно уникальность email |
 
 **Обоснование `goals_user_status_idx (user_id, status, created_at, id)`.** Самый частый запрос к целям — список активных целей пользователя: экран целей открывается с фильтром `status=active`, и тот же набор нужен при распределении свободного остатка. Индекс покрывает и условие `WHERE user_id = $1 AND status = $2`, и сортировку `ORDER BY created_at, id`, поэтому PostgreSQL читает ровно одну страницу результата из индекса без отдельной сортировки. Индекс только по `user_id` заставил бы читать все цели пользователя, включая завершённые и архивные, которых со временем становится большинство.
@@ -194,6 +240,7 @@ Profile Service ведёт свою схему миграциями Fluent (та
 | Файл                    | Что делает                                                          |
 | ----------------------- | ------------------------------------------------------------------- |
 | `CreateUsers.swift`     | `001_create_users`: таблица `users` с UNIQUE email и CHECK на роль   |
+| `CreateIncomeAndExpenses.swift` | `002_create_income_and_expenses`: таблицы `income_sources` и `essential_expenses` |
 
 ```bash
 # из корня репозитория, настройки .env загружены: set -a && . ./.env && set +a
