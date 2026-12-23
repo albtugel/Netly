@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Demo data for the defence (СРС2, п. 5.3): two accounts with different roles and enough budget records
+# Demo data: two accounts with different roles and enough budget records
 # to show paging and the status filter. All data is made up.
 # Needs the running stack (scripts/stack.sh up). Safe to rerun: what the demo user already has is not added again.
 #

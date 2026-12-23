@@ -24,6 +24,16 @@ The services make one synchronous call, in one direction only: to answer `GET /a
 | `gateway` | Balances requests over the Budget Service replicas | 8082 |
 | `budget-service` | Subscriptions, debts, goals, free balance; 1 to 5 replicas | from 8182, internal |
 
+## What it does
+
+- **Accounts and roles.** Registration, login, bcrypt password hashes, 15-minute JWTs with the role `user` or `admin`, an admin-only route.
+- **Income and essential expenses.** Hourly, daily, weekly, monthly and fixed income, converted to a monthly amount; expenses by category.
+- **Commitments and goals.** Subscriptions, debts and savings goals with their monthly equivalents; a goal contribution is recorded in one transaction with the goal's new total.
+- **Budget summary.** Free balance, its distribution over the goals by priority, the deficit and the payments due within 7 days.
+- **One error format** in both services: `{"error": {"code", "message", "details"}}`.
+
+The API contracts are OpenAPI 3.1: [Profile Service](docs/api/profile-service.openapi.yaml) and [Budget Service](docs/api/budget-service.openapi.yaml). Validation rules and a request with its response for every Budget Service operation are in [`docs/api/budget-service.md`](docs/api/budget-service.md).
+
 ## Technology Stack
 
 | Component        | Technology                                   | Language | Storage    |
@@ -38,9 +48,14 @@ The framework choice for each service is justified in [`docs/requirements.md`](d
 
 ## Getting Started
 
-Current state: Profile Service registers users, stores bcrypt password hashes in PostgreSQL, issues 15-minute JWTs with a `user` or `admin` role and guards an admin-only route; it also keeps each user's income sources and essential expenses. Budget Service serves a JWT-protected CRUD API for subscriptions, debts and savings goals, plus goal contributions recorded in a transaction. Data lives in PostgreSQL behind a repository layer, the schema is managed by migrations, monthly equivalents are computed on read, `GET /api/v1/summary` adds them up into the user's monthly commitments behind an in-process cache and, with the income it asks Profile Service for, computes the free balance, its distribution over the goals, the deficit and the payments due within 7 days, and every error of both services has the same `{"error": {"code", "message", "details"}}` body. The API contracts are [`docs/api/profile-service.openapi.yaml`](docs/api/profile-service.openapi.yaml) and [`docs/api/budget-service.openapi.yaml`](docs/api/budget-service.openapi.yaml); validation rules, the error format and a request/response example for every operation are in [`docs/api/budget-service.md`](docs/api/budget-service.md). Spending Service is designed; its implementation is planned.
+### Requirements
 
-Requires Swift 6.4 or newer (current releases of the dependencies, such as swift-log 1.17 and swift-crypto 5, need a compiler newer than 6.2; Package.resolved pins the versions that were tested) and PostgreSQL 16 (`initdb`, `pg_ctl`, `psql`; macOS: `brew install postgresql@16`, Ubuntu: `apt-get install postgresql`), plus `openssl` for the secrets and `curl` and `jq` for the checks. There is no Docker: the services run as ordinary processes of your user. `Package.resolved` is committed and already pins `swift-collections` 1.6.0 for Budget Service, because the Swift 6.4 toolchain from the Xcode beta cannot build 1.7.x yet; there is nothing to pin by hand.
+- macOS or Linux; scaling and rolling updates work on both, restarting a crashed process needs macOS (`launchd`).
+- Swift 6.4 or newer: current releases of the dependencies, such as swift-log 1.17 and swift-crypto 5, need it.
+- PostgreSQL 16 (`initdb`, `pg_ctl`, `psql`): `brew install postgresql@16` on macOS, `apt-get install postgresql` on Ubuntu.
+- `openssl` for the secrets, `curl` and `jq` for the checks.
+
+There is no Docker: the services run as ordinary processes of your user. `Package.resolved` is committed in every package, so the build uses the tested versions of the dependencies.
 
 ### The whole system on one machine
 
@@ -53,6 +68,21 @@ Requires Swift 6.4 or newer (current releases of the dependencies, such as swift
 ./scripts/stack.sh down        # stop everything, then PostgreSQL; the data stays in .run/pgdata
 ./scripts/stack.sh reset --yes # also deletes the database cluster .run/pgdata and all data
 ```
+
+### See it work
+
+With the system up and the demo data loaded, every line below is one command from the repository root:
+
+| What to see | Command | Expected |
+| ----------- | ------- | -------- |
+| One login, both services, access rules | `./scripts/demo-auth.sh` | `201`, `200`, then `401`, `403`, `404` and `422` |
+| The whole scenario, checked automatically | `./scripts/smoke.sh` | exit code 0 |
+| Several replicas of one service | `./scripts/stack.sh scale budget 3` | three replicas in `stack.sh status`, Profile Service keeps its pid |
+| A crash and a rolling update under load | `./scripts/rollout-check.sh` | no failed requests |
+| Tests | `./scripts/test.sh` | all tests pass; `./scripts/test.sh gateway` is the quick one |
+| CI | [GitHub Actions](https://github.com/albtugel/Netly/actions/workflows/ci.yml) | the last run on `main` is green |
+
+### How it is built and started
 
 `scripts/build.sh [SERVICE...]` is the packaging step. It resolves the dependencies, compiles each package with `swift build -c release --product App` and stores the optimized binaries as a release, `.run/releases/<version>/<service>`. The version is the short commit hash, plus `-dirty-<time>` when there are uncommitted changes, so a release is never overwritten by different code. `.run/bin/<service>` is a link to the current release. The last three releases are kept, and any that is running. The script refuses to run as root, because the services must not. `stack.sh up` runs it only when a binary is missing, so rerun it after a code change or use `stack.sh rollout`.
 
@@ -111,7 +141,7 @@ Nothing environment-specific is compiled into the binaries: every setting comes 
 | `DB_PASSWORD` | none, required | PostgreSQL password |
 | `JWT_SECRET` | none, required, at least 32 bytes | HS256 key shared by both services |
 | `DB_USER` | `netly` | PostgreSQL user |
-| `HOST` | `127.0.0.1` | address both services bind to (loopback only; see above) |
+| `HOST` | `127.0.0.1` | address the services and the gateway bind to (loopback only; see above) |
 | `DB_HOST`, `DB_PORT` | `localhost`, `5440` | where the services find PostgreSQL, and the port the cluster listens on |
 | `PROFILE_PORT`, `BUDGET_PORT` | `8081`, `8082` | HTTP ports of the services |
 | `PROFILE_SERVICE_URL` | `http://localhost:8081` | where Budget Service finds Profile Service; `stack.sh` derives it from `PROFILE_PORT` when unset |
@@ -140,10 +170,6 @@ export DB_NAME=netly_budget
 swift run App migrate                 # creates or updates the schema
 swift run App                         # serves on :8082; logs the database it connected to
 ```
-
-### Tests
-
-See [Testing](#testing) below.
 
 ### API contract
 
@@ -194,8 +220,8 @@ Profile Service owns accounts. A password is stored only as a bcrypt hash (cost 
 | ------------------------------------------- | ----- | ------ | ------- |
 | `POST /auth/register`, `POST /auth/login`   | yes   | yes    | yes     |
 | `GET /users/me`                             | 401   | yes    | yes     |
-| CRUD on one's own budget records            | 401   | yes    | yes     |
-| Another user's budget record                | 401   | 404    | 404     |
+| One's own income, expenses, budget records and summary | 401 | yes | yes |
+| Another user's income source or budget record | 401 | 404    | 404     |
 | `GET /admin/users`                          | 401   | 403    | yes     |
 
 Every account registers as `user`; a `role` in the request body is ignored. Grant `admin` with `DB_NAME=netly_profile .run/bin/profile make-admin <email>` (from the repository root, with `.env` loaded). Details: [`services/profile-service/README.md`](services/profile-service/README.md). The three access scenarios (no token, `user`, `admin`) are checked against the running services in [`docs/auth-check.md`](docs/auth-check.md).
@@ -335,12 +361,12 @@ Unit tests cover the business rules: email normalization and format, the 15-minu
 
 ### Coverage
 
-`scripts/test.sh` measures it on every run, CI included: `swift test --enable-code-coverage`, then the coverage of each service's own `Sources/` (not tests, not dependencies) from the JSON that `swift test --show-codecov-path` names, one line per file and the totals, in `coverage/<package>.txt` (git-ignored). Measured on 2026-12-23, database suites included:
+`scripts/test.sh` measures it on every run, CI included: `swift test --enable-code-coverage`, then the coverage of each service's own `Sources/` (not tests, not dependencies) from the JSON that `swift test --show-codecov-path` names, one line per file and the totals, in `coverage/<package>.txt` (git-ignored). Measured on 2026-12-24, database suites included:
 
 | Service | Lines | Functions | Regions |
 | ------- | ----- | --------- | ------- |
 | Profile Service | 94% (1106 of 1176) | 90.1% | 88.1% |
-| Budget Service | 93.2% (2068 of 2218) | 90.3% | 87% |
+| Budget Service | 94.3% (2091 of 2218) | 90.6% | 88.6% |
 | Gateway | 63.5% (226 of 356) | 51.7% | 60% |
 
 In PR5 (2026-11-10 and 2026-11-18, 31 and 86 tests) it was 87.9% and 92.7% of lines.
@@ -350,7 +376,6 @@ Where coverage is low, and why:
 - **Entry points: 0%.** `Entrypoint.swift` (Profile) and `App.swift` (Budget, gateway) read the settings and start the server; tests build the application directly. In the small gateway this and the unused log handler weigh more, hence its lower total. They are exercised every time `scripts/stack.sh up` starts the services.
 - **`MakeAdminCommand.swift`: 0%.** The console command that grants `admin` is checked by hand (`docs/auth-check.md`); the role check it enables is tested through `adminListsUsersAfterPromotion`.
 - **`CreateUsers.swift`: 85%.** The migration is applied to the freshly created test database, but its `revert` is never called; Budget Service, by contrast, tests its migration rollback (`rollbackRevertsOnlyTheNewestMigration`).
-- **`GoalContributionRepository.swift`: 79%.** The database test covers the two-step transaction and its rollback, but not listing contributions from PostgreSQL; that endpoint is tested only against the in-memory repository. A database test for `GET /goals/{id}/contributions` is the next one to add.
 - **Error middleware: 87-89%.** The remaining lines map framework errors the API never produces in tests (for example an unexpected `AbortError` status).
 
 The business rules themselves (`Validator`, `MonthlyEquivalent`, the resource rules, `AuthController`, `User`) are at 98-100%.
@@ -416,7 +441,7 @@ netly/
 │   ├── test.sh                  runs every test against the _test databases
 │   ├── smoke.sh                 end-to-end check of the running stack
 │   ├── rollout-check.sh         scaling, self-healing and a rolling update under load
-│   ├── seed.sh                  demo accounts and records for the defence
+│   ├── seed.sh                  demo accounts and records
 │   ├── dev-token.sh             issues a development JWT for Budget Service alone
 │   └── demo-auth.sh             register, log in and call both services
 ├── ios/                         SwiftUI client: login and the budget summary, with its tests

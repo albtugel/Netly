@@ -1,61 +1,62 @@
 # netly-profile
 
-Зона ответственности: регистрация, вход и выдача токена, роли, источники дохода и обязательные расходы; далее — онбординг.
+Responsibility: registration, login and tokens, roles, income sources and essential expenses.
 
-Фреймворк: Vapor + Fluent + JWT. Порт по умолчанию: 8081. База: `netly_profile`.
+Framework: Vapor with Fluent and JWT. Default port: 8081. Database: `netly_profile`.
 
-## Запуск
-
-Настройки читаются из тех же переменных, что у Budget Service: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `JWT_SECRET` (обязателен, не короче 32 байт; без него сервис не стартует), `PORT`, `SERVICE_VERSION` (имя релиза, по умолчанию `dev`), `LOG_LEVEL` (`trace`, `debug`, `info` по умолчанию, `notice`, `warning`, `error`, `critical`; другое значение останавливает запуск с сообщением). Значения секретов в репозитории нет: `DB_PASSWORD` и `JWT_SECRET` берутся из `.env` (см. `.env.example`). `App migrate` и `App make-admin` тоже читают `JWT_SECRET`, потому что настройка приложения общая.
+## Run
 
 ```bash
-../../scripts/stack.sh db-start        # PostgreSQL из .run/pgdata, обе базы созданы
+../../scripts/init-env.sh              # once: creates .env with generated secrets
+../../scripts/stack.sh db-start        # PostgreSQL from .run/pgdata, with both databases
 set -a && . ../../.env && set +a
 export DB_NAME=netly_profile PORT=8081
-swift run App migrate --yes          # создать таблицу users
-swift run App                        # сервер на :8081
-swift run App make-admin a@netly.kz  # выдать роль admin существующему аккаунту
+swift run App migrate --yes            # creates or updates the schema
+swift run App                          # serves on :8081
+swift run App make-admin a@netly.kz    # grants the admin role to an existing account
 ```
 
-## Эндпоинты
+The settings are the same variables as in Budget Service: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `JWT_SECRET` (required, at least 32 bytes; the service refuses to start without it), `PORT`, `SERVICE_VERSION` (release name, `dev` by default) and `LOG_LEVEL` (`trace`, `debug`, `info` by default, `notice`, `warning`, `error`, `critical`; anything else stops start-up with a message). The repository holds no secret values: `DB_PASSWORD` and `JWT_SECRET` come from `.env` (see [`.env.example`](../../.env.example)). `App migrate` and `App make-admin` read `JWT_SECRET` too, because they share the application's configuration.
 
-| Метод | Путь                    | Доступ       | Описание                                          |
-| ----- | ----------------------- | ------------ | ------------------------------------------------- |
-| GET   | `/`                     | все          | Имя сервиса и `version`, без обращения к базе      |
-| GET   | `/health`               | все          | Проверка с базой данных: `200` или `503`           |
-| GET   | `/metrics`              | все          | Метрики Prometheus                                 |
-| POST  | `/api/v1/auth/register` | все          | Регистрация, `201` и аккаунт с ролью `user`        |
-| POST  | `/api/v1/auth/login`    | все          | Вход, `200` и JWT на 15 минут                      |
-| GET   | `/api/v1/users/me`      | user, admin  | Аккаунт владельца токена                           |
-| GET   | `/api/v1/admin/users`   | admin        | Все аккаунты постранично; `user` получает `403`    |
-| GET, POST | `/api/v1/income-sources` | user, admin | Свои источники дохода: список постранично и создание (`201`) |
-| GET, PATCH, DELETE | `/api/v1/income-sources/{id}` | user, admin | Один источник; чужой отвечает `404` |
-| GET, PUT | `/api/v1/expenses` | user, admin | Обязательные расходы: `rent`, `food`, `utilities`, `transport`; `PUT` заменяет весь набор, пропущенное равно 0 |
-| GET   | `/api/v1/users/me/baseline` | user, admin | Гарантированный и ожидаемый доход и обязательные расходы за месяц; его вызывает Budget Service |
+## Endpoints
 
-Источник дохода: `name`, `payPeriod` (`hourly`, `daily`, `weekly`, `monthly`, `fixed`), `rate`, `unitsPerWeek` (часы или дни в неделю, только для `hourly` и `daily`, там обязателен), `isRegular` (по умолчанию `true`); в ответе есть месячный эквивалент `monthlyAmount`.
+| Method | Path | Access | Description |
+| ------ | ---- | ------ | ----------- |
+| GET | `/` | everyone | Service name and `version`, without touching the database |
+| GET | `/health` | everyone | Health check including the database: `200` or `503` |
+| GET | `/metrics` | everyone | Prometheus metrics |
+| POST | `/api/v1/auth/register` | everyone | Registration: `201` and an account with the role `user` |
+| POST | `/api/v1/auth/login` | everyone | Login: `200` and a JWT for 15 minutes |
+| GET | `/api/v1/users/me` | user, admin | The account of the token's owner |
+| GET | `/api/v1/admin/users` | admin | All accounts, paged; a `user` gets `403` |
+| GET, POST | `/api/v1/income-sources` | user, admin | The caller's income sources: paged list and creation (`201`) |
+| GET, PATCH, DELETE | `/api/v1/income-sources/{id}` | user, admin | One source; another user's answers `404` |
+| GET, PUT | `/api/v1/expenses` | user, admin | Essential expenses: `rent`, `food`, `utilities`, `transport`; `PUT` replaces the whole set, a missing category is 0 |
+| GET | `/api/v1/users/me/baseline` | user, admin | Guaranteed and expected income and essential expenses for a month; called by Budget Service |
 
-Контракт: [`docs/api/profile-service.openapi.yaml`](../../docs/api/profile-service.openapi.yaml). Ошибки — `{"error": {"code": …, "message": …, "details": […]}}`, как у Budget Service.
+An income source has `name`, `payPeriod` (`hourly`, `daily`, `weekly`, `monthly`, `fixed`), `rate`, `unitsPerWeek` (hours or days a week, required for `hourly` and `daily` and allowed only there) and `isRegular` (`true` by default). The response adds the monthly equivalent, `monthlyAmount`.
 
-## Health, логи и метрики
+Contract: [`docs/api/profile-service.openapi.yaml`](../../docs/api/profile-service.openapi.yaml). Errors are `{"error": {"code": …, "message": …, "details": […]}}`, as in Budget Service.
 
-- **`GET /health`** выполняет `SELECT 1` через пул соединений с жестким лимитом 2 секунды. База отвечает: `200 {"status":"ok","service":"netly-profile","checks":{"database":"up"}}`. База недоступна, возвращает ошибку или отвечает дольше лимита: `503 {"status":"degraded","service":"netly-profile","checks":{"database":"down"}}`. Причина пишется в лог предупреждением, в тело ответа не попадает. Код: [`Observability/Health.swift`](Sources/App/Observability/Health.swift).
-- **Логи** идут в stdout по одному JSON-объекту в строке: `time` (UTC, миллисекунды), `level`, `service`, `message`, `requestId` для строк внутри запроса, остальные поля как строки. На каждый запрос пишется строка `request completed` с `method`, `path` (шаблон маршрута, `unmatched` для неизвестного), `status` и `durationMs`; статус 500 и выше пишется уровнем `error`. Обработчик: [`JSONLogHandler.swift`](Sources/App/Observability/JSONLogHandler.swift).
-- **Id запроса.** Корректный `X-Request-ID` клиента (1–64 печатных ASCII-символа) сохраняется, иначе создается новый; он возвращается в заголовке `X-Request-ID` ответа, в том числе при ошибках, и попадает в каждую строку лога этого запроса.
-- **`GET /metrics`** (формат Prometheus 0.0.4, без токена): `http_requests_total{method,route,status}`, гистограмма `http_request_duration_seconds` и `process_start_time_seconds`. Значения живут в памяти процесса и обнуляются при перезапуске.
+## Health, logs and metrics
 
-## Пароли и токены
+- **`GET /health`** runs `SELECT 1` through the connection pool with a hard 2 second limit: `200 {"status":"ok","service":"netly-profile","checks":{"database":"up"}}`, or `503` with `"status":"degraded"` and `"database":"down"` when the database is unreachable, failing or slower than that. The cause goes to the log as a warning, not into the body. Code: [`Observability/Health.swift`](Sources/App/Observability/Health.swift).
+- **Logs** are one JSON object per line on stdout: `time` (UTC, milliseconds), `level`, `service`, `message`, `requestId` when the line belongs to a request, then the other fields as strings. Every request writes one `request completed` line with `method`, `path` (the route template, `unmatched` for an unknown route), `status` and `durationMs`; status 500 and above is logged at `error`. Handler: [`JSONLogHandler.swift`](Sources/App/Observability/JSONLogHandler.swift).
+- **Request id.** A valid client `X-Request-ID` (1 to 64 printable ASCII characters) is kept, otherwise one is generated; it is echoed in the `X-Request-ID` response header, errors included, and appears in every log line of the request.
+- **`GET /metrics`** (Prometheus text format 0.0.4, no token): `http_requests_total{method,route,status}`, the `http_request_duration_seconds` histogram and `process_start_time_seconds`. The values live in the process and restart from zero with it.
 
-- Пароль 8 символов – 72 байта (bcrypt не учитывает байты после 72-го). Хранится только bcrypt-хеш с cost 12; хеширование выполняется в пуле потоков, чтобы не блокировать event loop.
-- Неверный пароль и неизвестный email дают одинаковый `401 Invalid email or password`; для неизвестного email всё равно проверяется хеш, чтобы время ответа не выдавало, зарегистрирован ли адрес.
-- Токен — JWT HS256 с `sub` (id пользователя), `role`, `iat`, `exp` = `iat` + 900 с. Budget Service проверяет его подпись общим `JWT_SECRET`.
-- Поле `role` в теле регистрации игнорируется. Роль `admin` выдаёт только команда `App make-admin`.
-- Вход и регистрация принимают не больше 10 запросов в минуту с одного IP-адреса на каждый маршрут; лишний запрос получает `429 too_many_requests` и заголовок `Retry-After`.
+## Passwords and tokens
 
-## Тесты
+- A password is 8 characters to 72 bytes long (bcrypt ignores everything after byte 72). Only its bcrypt hash with cost 12 is stored; hashing runs in a thread pool, so it does not block the event loop.
+- A wrong password and an unknown email give the same `401 Invalid email or password`. A hash is checked for an unknown email too, so the response time does not reveal whether the address is registered.
+- The token is an HS256 JWT with `sub` (user id), `role`, `iat` and `exp` = `iat` + 900 s. Budget Service verifies its signature with the shared `JWT_SECRET`.
+- A `role` in the registration body is ignored. Only the command `App make-admin` grants `admin`.
+- Login and registration accept at most 10 requests a minute from one IP address, counted per route; the next one gets `429 too_many_requests` with a `Retry-After` header.
+
+## Test
 
 ```bash
 swift test
 ```
 
-Проверки доступа, валидации, health и модульные тесты работают без базы (недоступную базу для `/health` имитирует подставленный пробник, а один тест идет в реальный пул на порт, где никто не слушает). Регистрация, вход и роли проверяются на PostgreSQL, если заданы `DB_*`, причем только в базе с суффиксом `_test`: тесты очищают таблицу `users` и не должны трогать рабочую `netly_profile`. Все тесты вместе с отчетом о покрытии запускает `scripts/test.sh profile` из корня репозитория.
+Access checks, validation, health and the unit tests run without a database: a substituted probe imitates an unreachable one for `/health`, and one test sends the real pool to a port where nothing listens. Registration, login, roles, income and expenses are tested against PostgreSQL when the `DB_*` variables are set, and only in a database whose name ends in `_test`: the tests empty the tables and must not touch the working `netly_profile`. `scripts/test.sh profile` from the repository root runs everything with a coverage report.
