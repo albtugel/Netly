@@ -65,9 +65,15 @@ There is no Docker: the services run as ordinary processes of your user. `Packag
 ./scripts/stack.sh status      # every process with its version and /health answer
 ./scripts/seed.sh              # demo data: demo.user@netly.kz (user, 20 goals) and demo.admin@netly.kz (admin); made up
 ./scripts/smoke.sh             # end-to-end check of the running stack; stops PostgreSQL for a few seconds
-./scripts/stack.sh down        # stop everything, then PostgreSQL; the data stays in .run/pgdata
-./scripts/stack.sh reset --yes # also deletes the database cluster .run/pgdata and all data
 ```
+
+To stop it:
+
+```bash
+./scripts/stack.sh down        # stops everything, then PostgreSQL; the data stays in .run/pgdata
+```
+
+`./scripts/stack.sh reset --yes` does the same and also deletes the database cluster `.run/pgdata` with all data.
 
 ### See it work
 
