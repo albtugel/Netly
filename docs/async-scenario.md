@@ -6,6 +6,16 @@ A protocol of the manual check of the Budget Service summary cache: the normal p
 >
 > The `docker` commands below are real: the stack was started by Docker Compose at that time. Docker is no longer used; the stack is started by `scripts/stack.sh up`, and PostgreSQL is stopped and started with `scripts/stack.sh db-stop` and `db-start`.
 
+## Несколько реплик
+
+Всё ниже проверено на одном процессе. Когда реплик несколько, у каждой свой кэш, и они согласуются через PostgreSQL:
+
+- запись на любой реплике (или вручную в SQL-консоли) срабатывает триггером миграции `003` и после коммита шлёт `NOTIFY summary_changed`; остальные реплики слушают канал и сбрасывают запись этого пользователя (`reason=changed by another instance`);
+- свои уведомления реплика пропускает по `application_name`: она уже сбросила запись сама, а запоздавшее эхо выбросило бы только что сохранённую;
+- после каждого (пере)подключения слушателя кэш очищается целиком (`summary cache cleared`), потому что уведомления за это время потеряны;
+- пока PostgreSQL недоступен, записи не сбрасываются и отдаются до конца TTL, как в шаге 4;
+- известное ограничение: чтение на другой реплике в те миллисекунды, пока уведомление не дошло, ещё может вернуть старую сводку.
+
 ## What is checked
 
 `GET /api/v1/summary` adds up the user's monthly commitments from three reads (subscriptions, debts, active goals). The result is cached per user in the service's memory for `SUMMARY_CACHE_TTL_SECONDS` and dropped by every write that changes it. The `X-Cache` response header (`HIT` or `MISS`) and the service log show which path a request took.

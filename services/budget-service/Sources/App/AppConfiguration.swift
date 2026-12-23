@@ -14,6 +14,10 @@ struct AppConfiguration: Sendable {
     var summaryCacheTTL: TimeInterval = SummaryCache.defaultTTL
     /// Where the income and the essential expenses come from: `PROFILE_SERVICE_URL`.
     var profileServiceURL = AppConfiguration.defaultProfileServiceURL
+    /// The release this process runs, `SERVICE_VERSION`; `GET /` reports it, so that an update is visible.
+    var serviceVersion = AppConfiguration.defaultServiceVersion
+
+    static let defaultServiceVersion = "dev"
 
     static let defaultProfileServiceURL = URL(string: "http://localhost:8081")!
 
@@ -28,7 +32,8 @@ struct AppConfiguration: Sendable {
             jwtSecret: environment["JWT_SECRET"] ?? "",
             database: try .fromEnvironment(environment),
             summaryCacheTTL: try summaryCacheTTL(environment["SUMMARY_CACHE_TTL_SECONDS"]),
-            profileServiceURL: try profileServiceURL(environment["PROFILE_SERVICE_URL"])
+            profileServiceURL: try profileServiceURL(environment["PROFILE_SERVICE_URL"]),
+            serviceVersion: environment["SERVICE_VERSION"].flatMap { $0.isEmpty ? nil : $0 } ?? defaultServiceVersion
         )
         guard !configuration.jwtSecret.isEmpty else {
             throw InvalidConfiguration(

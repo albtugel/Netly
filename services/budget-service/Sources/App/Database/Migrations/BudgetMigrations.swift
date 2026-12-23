@@ -7,13 +7,16 @@ enum BudgetMigrations {
     static let all: [any DatabaseMigration] = [
         CreateBudgetSchema(),
         AddGoalStatusIndex(),
+        NotifySummaryChanged(),
     ]
 
     /// Applies every migration the database has not seen yet, all in one transaction.
+    /// Migrations this build does not know are ignored here and in `verify`: after a rollback of the service the database
+    /// is newer than the code, so every migration has to stay compatible with the previous release.
     static func apply(client: PostgresClient, logger: Logger) async throws {
         let migrations = DatabaseMigrations()
         await migrations.add(contentsOf: all)
-        try await migrations.apply(client: client, logger: logger, dryRun: false)
+        try await migrations.apply(client: client, options: .ignoreUnknownMigrations, logger: logger, dryRun: false)
         logger.info("Database schema is up to date")
     }
 
@@ -33,7 +36,7 @@ enum BudgetMigrations {
         let migrations = DatabaseMigrations()
         await migrations.add(contentsOf: all)
         do {
-            try await migrations.apply(client: client, logger: logger, dryRun: true)
+            try await migrations.apply(client: client, options: .ignoreUnknownMigrations, logger: logger, dryRun: true)
         } catch let error as DatabaseMigrationError where error == .requiresChanges {
             throw AppConfiguration.InvalidConfiguration(description: "Database schema is out of date; run `App migrate` first")
         }

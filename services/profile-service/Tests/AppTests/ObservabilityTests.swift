@@ -54,6 +54,16 @@ final class Flag: @unchecked Sendable {
                 let body = try response.content.decode(ServiceInfo.self)
                 #expect(body.service == "netly-profile")
                 #expect(body.health == "/health")
+                #expect(body.version == "dev")
+            }
+        }
+    }
+
+    @Test func rootReportsTheReleaseFromTheEnvironment() async throws {
+        try await TestSupport.withApp(overriding: ["SERVICE_VERSION": "a1b2c3d"]) { app in
+            try await app.testing().test(.GET, "/") { response in
+                let body = try response.content.decode(ServiceInfo.self)
+                #expect(body.version == "a1b2c3d")
             }
         }
     }

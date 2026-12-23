@@ -185,6 +185,9 @@ Email хранится приведённым к нижнему регистру
 | ------------------------------------ | ------------------------------------------------------------------------ |
 | `M001_CreateBudgetSchema.swift`      | Создаёт четыре таблицы со всеми ограничениями и базовыми индексами        |
 | `M002_AddGoalStatusIndex.swift`      | Добавляет индекс `goals_user_status_idx` под фильтр `GET /goals?status=` |
+| `M003_NotifySummaryChanged.swift`    | Добавляет функцию `notify_summary_changed` и триггеры на `subscriptions`, `debts`, `goals` для сброса кэша сводки на других репликах |
+
+**Триггеры `003_notify_summary_changed`.** У каждой реплики Budget Service свой кэш сводки, поэтому о записи должны узнать все. После `INSERT`, `UPDATE` и `DELETE` строки триггер вызывает `pg_notify('summary_changed', …)` с JSON из `userId` и `writer` (`application_name` записавшего процесса). PostgreSQL доставляет уведомление только при коммите: новый путь записи не может о нём забыть, а откатившаяся транзакция ничего не шлёт. Пополнения целей обновляют `goals`, поэтому отдельный триггер для них не нужен.
 
 Profile Service ведёт свою схему миграциями Fluent (таблица истории `_fluent_migrations`):
 
@@ -197,6 +200,8 @@ Profile Service ведёт свою схему миграциями Fluent (та
 DB_NAME=netly_profile .run/bin/profile migrate --yes            # применить
 DB_NAME=netly_profile .run/bin/profile migrate --revert --yes   # откатить последний пакет
 ```
+
+Миграции Budget Service должны оставаться совместимыми с предыдущей версией кода: откат сервиса (`stack.sh rollback budget`) их не отменяет. Неизвестные ей более новые миграции старая версия пропускает и при запуске не падает.
 
 Инструмент — [`postgres-migrations`](https://github.com/hummingbird-project/postgres-migrations) из экосистемы Hummingbird. Применённые миграции он записывает в таблицу `_hb_pg_migrations` и выполняет их в одной транзакции: если упадёт любая, схема останется прежней.
 

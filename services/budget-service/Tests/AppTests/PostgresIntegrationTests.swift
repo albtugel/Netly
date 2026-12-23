@@ -46,36 +46,158 @@ struct PostgresIntegrationTests {
         return false
     }
 
-    @Test func applicationConnectsOnStartUp() async throws {
-        try await withMigratedClient { _, _ in }
-        let app = try await buildApplication(
+    private func startedApplication() async throws -> some ApplicationProtocol {
+        try await buildApplication(
             configuration: AppConfiguration(
                 hostname: "127.0.0.1",
                 port: 0,
                 jwtSecret: TestSupport.secret,
-                database: postgresTestConfiguration!
+                database: postgresTestConfiguration!,
+                serviceVersion: "test-release"
             )
         )
-        try await app.test(.router) { client in
+    }
+
+    @Test func applicationConnectsOnStartUp() async throws {
+        try await withMigratedClient { _, _ in }
+        try await startedApplication().test(.router) { client in
             let response = try await client.execute(uri: "/health", method: .get)
             #expect(response.status == .ok)
+            let root = try await client.execute(uri: "/", method: .get)
+            #expect(try JSONDecoder().decode(ServiceInfo.self, from: root.body).version == "test-release")
         }
+    }
+
+    /// Polls until `condition` holds, for what happens on another connection.
+    private func eventually(_ what: Comment, _ condition: () async throws -> Bool) async throws {
+        for _ in 0..<500 {
+            if try await condition() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("timed out: \(what)")
+    }
+
+    private struct NotCached: Error {}
+
+    /// A miss computes, and a computation that throws stores nothing, so asking does not change the cache.
+    private func isCached(_ userID: UUID, in cache: SummaryCache) async -> Bool {
+        (try? await cache.summary(for: userID) { throw NotCached() })?.isHit == true
+    }
+
+    private func store(_ userID: UUID, in cache: SummaryCache) async throws {
+        _ = try await cache.summary(for: userID) { TestSupport.emptyCommitments }
+    }
+
+    private func insertDebt(of userID: UUID, client: PostgresClient) async throws {
+        try await client.query(
+            "INSERT INTO debts (id, user_id, creditor, amount, due_date) VALUES (\(UUID()), \(userID), 'Bank', 100, '2027-01-01')")
+    }
+
+    private func client(named applicationName: String) -> PostgresClient {
+        var configuration = postgresTestConfiguration!
+        configuration.options.additionalStartupParameters = [("application_name", applicationName)]
+        return PostgresClient(configuration: configuration, backgroundLogger: Logger(label: applicationName))
+    }
+
+    @Test func listenerDropsEntriesChangedElsewhereIgnoresItsOwnEchoAndClearsOnReconnect() async throws {
+        try await withMigratedClient { elsewhere, logger in
+            let name = "listener-test"
+            let own = client(named: name)
+            let running = Task { await own.run() }
+            defer { running.cancel() }
+            let cache = SummaryCache()
+            let ownUser = UUID()
+            let otherUser = UUID()
+            // Nobody has stored anything yet: the entry disappearing means the listener is listening.
+            try await store(ownUser, in: cache)
+            let listener = SummaryChangeListener(client: own, cache: cache, applicationName: name, logger: logger, retryDelay: .milliseconds(50))
+            let listening = Task { try await listener.run() }
+            defer { listening.cancel() }
+            try await eventually("listening") { await !isCached(ownUser, in: cache) }
+
+            try await store(ownUser, in: cache)
+            try await store(otherUser, in: cache)
+            // Notifications arrive in commit order, so once the second is applied the echo of the first has been seen.
+            try await insertDebt(of: ownUser, client: own)
+            try await insertDebt(of: otherUser, client: elsewhere)
+            try await eventually("a write elsewhere drops the entry") { await !isCached(otherUser, in: cache) }
+            #expect(await isCached(ownUser, in: cache))
+
+            try await elsewhere.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = \(name)")
+            try await eventually("cleared after reconnecting") { await !isCached(ownUser, in: cache) }
+            try await store(otherUser, in: cache)
+            try await eventually("listening again") {
+                try await insertDebt(of: otherUser, client: elsewhere)
+                return await !isCached(otherUser, in: cache)
+            }
+        }
+    }
+
+    @Test func writeThroughOneApplicationIsVisibleThroughTheOther() async throws {
+        try await withMigratedClient { postgres, _ in
+            let token = try await TestSupport.token()
+            let first = try await startedApplication()
+            let second = try await startedApplication()
+            try await first.test(.router) { firstClient in
+                try await second.test(.router) { secondClient in
+                    let writer = APIClient(client: firstClient, token: token)
+                    let reader = APIClient(client: secondClient, token: token)
+                    try await eventually("both applications listen") {
+                        let rows = try await postgres.query(
+                            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND query LIKE 'LISTEN%'")
+                        for try await count in rows.decode(Int.self) {
+                            return count == 2
+                        }
+                        return false
+                    }
+                    try await eventually("the second application caches") {
+                        try await reader.send(.get, "/api/v1/summary").headers[SummaryController.cacheHeader] == "HIT"
+                    }
+
+                    let debt = #"{"creditor": "Bank", "amount": 1200, "dueDate": "2027-01-15"}"#
+                    #expect(try await writer.send(.post, "/api/v1/debts", json: debt).status == .created)
+                    try await eventually("the second application sees the debt") {
+                        try TestSupport.decode(CommitmentsSummary.self, from: try await reader.send(.get, "/api/v1/summary")).counts.debts == 1
+                    }
+                }
+            }
+        }
+    }
+
+    /// After a rollback of the service the database is ahead of the code.
+    @Test func unknownNewerMigrationDoesNotStopStartUp() async throws {
+        try await withMigratedClient { client, logger in
+            try await client.query(#"INSERT INTO _hb_pg_migrations ("name", "group") VALUES ('999_from_a_newer_release', '_default')"#)
+            do {
+                try await BudgetMigrations.verify(client: client, logger: logger)
+                try await BudgetMigrations.apply(client: client, logger: logger)
+            } catch {
+                Issue.record("\(error)")
+            }
+            try await client.query("DELETE FROM _hb_pg_migrations WHERE name = '999_from_a_newer_release'")
+        }
+    }
+
+    private func triggerCount(client: PostgresClient) async throws -> Int {
+        let rows = try await client.query("SELECT count(*) FROM pg_trigger WHERE tgname LIKE '%_summary_changed'")
+        for try await count in rows.decode(Int.self) {
+            return count
+        }
+        return 0
     }
 
     @Test func rollbackRevertsOnlyTheNewestMigration() async throws {
         try await withMigratedClient { client, logger in
-            let appliedIndex = try await indexExists("goals_user_status_idx", client: client)
-            #expect(appliedIndex)
+            #expect(try await triggerCount(client: client) == 3)
 
             try await BudgetMigrations.revertLatest(client: client, logger: logger)
-            let revertedIndex = try await indexExists("goals_user_status_idx", client: client)
-            let firstMigrationIndex = try await indexExists("goals_user_created_idx", client: client)
-            #expect(!revertedIndex)
-            #expect(firstMigrationIndex)
+            let revertedCount = try await triggerCount(client: client)
+            let previousMigrationIndex = try await indexExists("goals_user_status_idx", client: client)
+            #expect(revertedCount == 0)
+            #expect(previousMigrationIndex)
 
             try await BudgetMigrations.apply(client: client, logger: logger)
-            let reappliedIndex = try await indexExists("goals_user_status_idx", client: client)
-            #expect(reappliedIndex)
+            #expect(try await triggerCount(client: client) == 3)
         }
     }
 

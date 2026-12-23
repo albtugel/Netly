@@ -48,11 +48,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [service, health]
+                required: [service, health, version]
                 properties:
                   service: { type: string }
                   health: { type: string, description: Path of the health check }
-              example: { service: netly-budget, health: /health }
+                  version: { type: string, description: "Release the process runs, from SERVICE_VERSION; dev when unset" }
+              example: { service: netly-budget, health: /health, version: dev }
 
   /health:
     get:

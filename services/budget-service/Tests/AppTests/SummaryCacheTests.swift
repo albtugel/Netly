@@ -198,6 +198,21 @@ private func getSummary(_ api: APIClient) async throws -> CachedSummary {
 @Suite struct SummaryCacheTests {
     let netflix = #"{"name": "Netflix", "price": 10, "billingCycle": "monthly", "nextChargeDate": "2026-10-15"}"#
 
+    @Test func clearingTheCacheDropsEveryEntryAndTheComputationItOverlaps() async throws {
+        let cache = SummaryCache()
+        let userID = UUID()
+        let summary = TestSupport.emptyCommitments
+        _ = try await cache.summary(for: userID) { summary }
+        await cache.removeAll()
+        let overlapped = try await cache.summary(for: userID) {
+            await cache.removeAll()
+            return summary
+        }
+        let next = try await cache.summary(for: userID) { summary }
+        #expect(!overlapped.isHit)
+        #expect(!next.isHit)
+    }
+
     @Test func summaryAddsUpSubscriptionsDebtsAndActiveGoals() async throws {
         let token = try await TestSupport.token()
         try await TestSupport.apiApplication().test(.router) { client in

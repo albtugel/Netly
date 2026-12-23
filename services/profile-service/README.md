@@ -6,7 +6,7 @@
 
 ## Запуск
 
-Настройки читаются из тех же переменных, что у Budget Service: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `JWT_SECRET` (обязателен, не короче 32 байт; без него сервис не стартует), `PORT`, `LOG_LEVEL` (`trace`, `debug`, `info` по умолчанию, `notice`, `warning`, `error`, `critical`; другое значение останавливает запуск с сообщением). Значения секретов в репозитории нет: `DB_PASSWORD` и `JWT_SECRET` берутся из `.env` (см. `.env.example`). `App migrate` и `App make-admin` тоже читают `JWT_SECRET`, потому что настройка приложения общая.
+Настройки читаются из тех же переменных, что у Budget Service: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `JWT_SECRET` (обязателен, не короче 32 байт; без него сервис не стартует), `PORT`, `SERVICE_VERSION` (имя релиза, по умолчанию `dev`), `LOG_LEVEL` (`trace`, `debug`, `info` по умолчанию, `notice`, `warning`, `error`, `critical`; другое значение останавливает запуск с сообщением). Значения секретов в репозитории нет: `DB_PASSWORD` и `JWT_SECRET` берутся из `.env` (см. `.env.example`). `App migrate` и `App make-admin` тоже читают `JWT_SECRET`, потому что настройка приложения общая.
 
 ```bash
 ../../scripts/stack.sh db-start        # PostgreSQL из .run/pgdata, обе базы созданы
@@ -21,6 +21,7 @@ swift run App make-admin a@netly.kz  # выдать роль admin сущест�
 
 | Метод | Путь                    | Доступ       | Описание                                          |
 | ----- | ----------------------- | ------------ | ------------------------------------------------- |
+| GET   | `/`                     | все          | Имя сервиса и `version`, без обращения к базе      |
 | GET   | `/health`               | все          | Проверка с базой данных: `200` или `503`           |
 | GET   | `/metrics`              | все          | Метрики Prometheus                                 |
 | POST  | `/api/v1/auth/register` | все          | Регистрация, `201` и аккаунт с ролью `user`        |

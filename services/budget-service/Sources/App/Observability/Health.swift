@@ -8,6 +8,7 @@ typealias DatabaseProbe = @Sendable () async throws -> Void
 struct ServiceInfo: ResponseCodable {
     let service: String
     let health: String
+    let version: String
 }
 
 /// `GET /health`: `200` with `"database": "up"`, or `503` with `"status": "degraded"` and `"database": "down"`.

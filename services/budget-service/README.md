@@ -17,6 +17,7 @@ DB_NAME=netly_budget swift run
 | Variable | Default   | Purpose            |
 | -------- | --------- | ------------------ |
 | `PORT`   | `8082`    | HTTP port          |
+| `SERVICE_VERSION` | `dev` | Release name, returned as `version` by `GET /` |
 | `JWT_SECRET` | — | HS256 key shared with Profile Service, at least 32 bytes, required; the service refuses to start without it (`migrate` and `rollback` do not need it) |
 | `DB_HOST` | — | PostgreSQL host, required |
 | `DB_PORT` | `5432` | PostgreSQL port |
@@ -85,7 +86,7 @@ set -a && . ../../.env && set +a && DB_NAME=netly_budget_test swift test
 - **Bounded.** At most 10 000 entries; when full, the oldest one goes.
 - **Logs and metrics.** `summary cache miss`, `hit`, `store`, `expired`, `invalidated` (with the `reason`, e.g. `subscriptions updated`) and `summary computation failed`, each with the `userId` and the `requestId`. Each event except the failure also increments `summary_cache_events_total{event=…}`.
 - **Concurrent misses are not coalesced.** N simultaneous requests of one user compute and store N times (N x 3 reads).
-- **Process-local.** Each instance has its own cache; a second instance would need a shared store (Redis) or a short TTL.
+- **Several instances.** Each has its own cache. Triggers (migration `003`) `NOTIFY summary_changed` on every committed write, and each instance `LISTEN`s ([`SummaryChangeListener`](Sources/App/Cache/SummaryChangeListener.swift)) and drops that user's entry, ignoring its own writes by `application_name`. It clears the whole cache (`summary cache cleared`) every time it starts listening again, since notifications sent meanwhile are lost; while PostgreSQL is down the entries stay and are served. Known limit: a read on another instance in the milliseconds before the notification arrives can still return the old summary.
 
 Manual check with real requests and logs: [`docs/async-scenario.md`](../../docs/async-scenario.md).
 
@@ -95,16 +96,14 @@ Every error is returned as `{"error": {"code": …, "message": …, "details": [
 
 ```json
 {
-  "type": "about:blank",
-  "title": "Validation failed",
-  "status": 422,
-  "code": "validation_failed",
-  "detail": "2 fields are invalid",
-  "instance": "/api/v1/goals",
-  "errors": [
-    { "field": "name", "code": "blank", "message": "Must not be blank" },
-    { "field": "priority", "code": "out_of_range", "message": "Must be between 1 and 10" }
-  ]
+  "error": {
+    "code": "validation_failed",
+    "message": "2 fields are invalid",
+    "details": [
+      { "field": "name", "code": "blank", "message": "Must not be blank" },
+      { "field": "priority", "code": "out_of_range", "message": "Must be between 1 and 10" }
+    ]
+  }
 }
 ```
 
@@ -126,6 +125,7 @@ All `/api/v1` routes require `Authorization: Bearer <jwt>` and only see the call
 
 | Method | Path                       | Description                                       |
 | ------ | -------------------------- | ------------------------------------------------- |
+| GET    | `/`                        | Service name and `version`, without touching the database |
 | GET    | `/health`                  | Health check including the database: `200` or `503` |
 | GET    | `/metrics`                 | Prometheus metrics                                |
 | POST   | `/api/v1/{resource}`       | Create; `201` with a `Location` header            |

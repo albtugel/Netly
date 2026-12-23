@@ -21,6 +21,7 @@ import Testing
                 let body = try JSONDecoder().decode(ServiceInfo.self, from: response.body)
                 #expect(body.service == "netly-budget")
                 #expect(body.health == "/health")
+                #expect(body.version == "dev")
             }
         }
     }
@@ -127,6 +128,12 @@ final class Flag: @unchecked Sendable {
         #expect(try AppConfiguration.fromEnvironment(Self.environment.merging(["HOST": "0.0.0.0"]) { $1 }).hostname == "0.0.0.0")
         #expect(configuration.jwtSecret == TestSupport.secret)
         #expect(configuration.summaryCacheTTL == 60)
+    }
+
+    @Test func readsServiceVersionAndDefaultsToDev() throws {
+        #expect(try AppConfiguration.fromEnvironment(Self.environment).serviceVersion == "dev")
+        #expect(try AppConfiguration.fromEnvironment(Self.environment.merging(["SERVICE_VERSION": ""]) { $1 }).serviceVersion == "dev")
+        #expect(try AppConfiguration.fromEnvironment(Self.environment.merging(["SERVICE_VERSION": "a1b2c3d"]) { $1 }).serviceVersion == "a1b2c3d")
     }
 
     @Test func readsProfileServiceURLAndDefaultsToTheLocalPort() throws {

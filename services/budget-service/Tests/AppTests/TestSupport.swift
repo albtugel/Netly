@@ -46,6 +46,10 @@ extension TestSupport {
     /// 2026-09-26T10:00:00Z, so `today` is 2026-09-26 in every resource test.
     static let now = Date(timeIntervalSince1970: 1_790_416_800)
 
+    static let emptyCommitments = CommitmentsSummary(
+        subscriptionsMonthly: 0, debtsMonthly: 0, goalsRequiredMonthly: 0, totalMonthlyCommitments: 0,
+        counts: .init(subscriptions: 0, debts: 0, goals: 0), computedAt: now)
+
     static func apiApplication(repositories: Repositories? = nil) async -> some ApplicationProtocol {
         let clock: @Sendable () -> Date = { now }
         let router = buildRouter(

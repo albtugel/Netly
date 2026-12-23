@@ -80,10 +80,18 @@ actor SummaryCache {
         record("invalidated", ["userId": "\(userID.uuidString.lowercased())", "reason": "\(reason)"])
     }
 
+    /// Drops every entry, for when changes may have been missed.
+    func removeAll() {
+        invalidations += 1
+        entries = [:]
+        record("cleared", [:])
+    }
+
     /// Logs `summary cache <event>` and counts it in `summary_cache_events_total`.
     private func record(_ event: String, _ metadata: Logger.Metadata) {
         logger.info("summary cache \(event)", metadata: metadata)
-        metrics.increment("summary_cache_events_total", help: "Summary cache events: hit, miss, store, expired, invalidated.", labels: ["event": event])
+        let help = "Summary cache events: hit, miss, store, expired, invalidated, cleared."
+        metrics.increment("summary_cache_events_total", help: help, labels: ["event": event])
     }
 
     private func store(_ summary: CommitmentsSummary, for userID: UUID, now: Date) {

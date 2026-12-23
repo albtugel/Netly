@@ -12,6 +12,8 @@ struct AppConfiguration: Sendable {
     var port: Int
     var jwtSecret: String
     var database: SQLPostgresConfiguration
+    /// The release this process runs, `SERVICE_VERSION`; `GET /` reports it, so that an update is visible.
+    var serviceVersion = "dev"
 
     struct InvalidConfiguration: Error, CustomStringConvertible {
         let description: String
@@ -52,7 +54,8 @@ struct AppConfiguration: Sendable {
                 tls: environment["DB_SSLMODE"] == "require"
                     ? .require(try NIOSSLContext(configuration: .makeClientConfiguration()))
                     : .disable
-            )
+            ),
+            serviceVersion: environment["SERVICE_VERSION"].flatMap { $0.isEmpty ? nil : $0 } ?? "dev"
         )
     }
 }

@@ -41,14 +41,15 @@ func configure(
 
     try routes(
         app,
+        version: configuration.serviceVersion,
         metrics: metrics,
         databaseProbe: databaseProbe ?? HealthResponse.databaseProbe(for: app),
         healthTimeout: healthTimeout
     )
 }
 
-func routes(_ app: Application, metrics: MetricsRegistry, databaseProbe: @escaping DatabaseProbe, healthTimeout: Duration) throws {
-    app.get { _ in ServiceInfo(service: serviceName, health: "/health") }
+func routes(_ app: Application, version: String, metrics: MetricsRegistry, databaseProbe: @escaping DatabaseProbe, healthTimeout: Duration) throws {
+    app.get { _ in ServiceInfo(service: serviceName, health: "/health", version: version) }
     app.get("health") { request async throws -> Response in
         let result = await HealthResponse.check(service: serviceName, probe: databaseProbe, timeout: healthTimeout, logger: request.logger)
         return try await result.body.encodeResponse(status: result.isUp ? .ok : .serviceUnavailable, for: request)
