@@ -1,3 +1,4 @@
+import Fluent
 import Foundation
 import Vapor
 
@@ -56,6 +57,15 @@ struct APIError: Error, Equatable, Sendable {
         )
     }
 
+    /// Runs a write to a table that references `users`. The token outlives a deleted account, so the foreign key can fail: `404`.
+    static func mappingMissingAccount(_ userID: UUID, _ write: () async throws -> Void) async throws {
+        do {
+            try await write()
+        } catch let error as any DatabaseError where error.isConstraintFailure {
+            throw notFound("User \(userID.uuidString.lowercased()) was not found")
+        }
+    }
+
     static let internalError = APIError(
         status: .internalServerError,
         code: "internal_error",
@@ -73,6 +83,8 @@ extension DecodingError {
             return .validationFailed([FieldError(field: Self.field(context), code: "required", message: "Must not be null")])
         case .typeMismatch(_, let context) where !context.codingPath.isEmpty:
             return .validationFailed([FieldError(field: Self.field(context), code: "invalid_type", message: "Has the wrong type")])
+        case .dataCorrupted(let context) where !context.codingPath.isEmpty:
+            return .validationFailed([FieldError(field: Self.field(context), code: "invalid_value", message: context.debugDescription)])
         default:
             return .malformedJSON()
         }

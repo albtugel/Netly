@@ -53,7 +53,7 @@ enum TestSupport {
             )
             if database {
                 try await app.autoMigrate()
-                try await (app.db as! any SQLDatabase).raw("TRUNCATE users").run()
+                try await (app.db as! any SQLDatabase).raw("TRUNCATE users CASCADE").run()
             }
             try await body(app)
         } catch {

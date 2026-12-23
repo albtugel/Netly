@@ -190,7 +190,7 @@ import VaporTesting
 /// Registration, login and roles against PostgreSQL. Enabled only when the `DB_*` variables are set.
 @Suite(.enabled(if: TestSupport.hasDatabase), .serialized)
 struct AccountTests {
-    private func register(_ app: Application, email: String = "alibek@netly.kz", password: String = "correct horse", extra: [String: String] = [:]) async throws
+    func register(_ app: Application, email: String = "alibek@netly.kz", password: String = "correct horse", extra: [String: String] = [:]) async throws
         -> User.Response
     {
         var body = ["email": email, "password": password]
@@ -209,7 +209,7 @@ struct AccountTests {
         return try #require(created)
     }
 
-    private func login(_ app: Application, email: String = "alibek@netly.kz", password: String = "correct horse") async throws -> AuthController.TokenResponse {
+    func login(_ app: Application, email: String = "alibek@netly.kz", password: String = "correct horse") async throws -> AuthController.TokenResponse {
         var token: AuthController.TokenResponse?
         try await app.testing().test(
             .POST, "api/v1/auth/login",
@@ -306,14 +306,14 @@ struct AccountTests {
             let token = try await login(app, email: "admin@netly.kz")
             try await app.testing().test(.GET, "api/v1/admin/users?limit=1", headers: .bearer(token.accessToken)) { response in
                 #expect(response.status == .ok)
-                let page = try response.content.decode(AdminController.Page.self)
+                let page = try response.content.decode(ListPage<User.Response>.self)
                 #expect(page.total == 2)
                 #expect(page.items.count == 1)
                 #expect(page.items.first?.email == "admin@netly.kz")
             }
             try await app.testing().test(.GET, "api/v1/admin/users?offset=\(Int.max)", headers: .bearer(token.accessToken)) { response in
                 #expect(response.status == .ok)
-                let page = try response.content.decode(AdminController.Page.self)
+                let page = try response.content.decode(ListPage<User.Response>.self)
                 #expect(page.items.isEmpty)
             }
         }

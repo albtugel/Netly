@@ -17,7 +17,7 @@ func configure(
     app.http.server.configuration.port = configuration.port
 
     app.databases.use(.postgres(configuration: configuration.database), as: .psql)
-    app.migrations.add(CreateUsers())
+    app.migrations.add(CreateUsers(), CreateIncomeAndExpenses())
     app.asyncCommands.use(MakeAdminCommand(), as: "make-admin")
 
     await app.jwt.keys.add(hmac: HMACKey(from: configuration.jwtSecret), digestAlgorithm: .sha256)
@@ -62,5 +62,7 @@ func routes(_ app: Application, metrics: MetricsRegistry, databaseProbe: @escapi
 
     let authenticated = api.grouped(AccessTokenAuthenticator())
     try authenticated.register(collection: UserController())
+    try authenticated.register(collection: IncomeSourceController())
+    try authenticated.register(collection: BaselineController())
     try authenticated.grouped(RoleGuard(.admin)).register(collection: AdminController())
 }
